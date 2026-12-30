@@ -1,0 +1,151 @@
+extends SceneTree
+
+const Catalog = preload("res://src/data/content_catalog.gd")
+const FighterActor = preload("res://src/actors/fighter.gd")
+const MatchController = preload("res://src/game/match_controller.gd")
+const StageBackdrop = preload("res://src/world/stage_backdrop.gd")
+const StageLayer = preload("res://src/data/stage_layer_definition.gd")
+var failed := false
+
+func _initialize() -> void:
+	call_deferred("_run_checks")
+
+func _run_checks() -> void:
+	var fighters := Catalog.fighters()
+	var stages := Catalog.stages()
+	_check_catalog_id_validation()
+	_check(fighters.size() >= 2, "The catalog must contain the starter fighters.")
+	_check(stages.size() >= 2, "The catalog must contain the starter stages.")
+	await _check_custom_stage_layer()
+	var by_id: Dictionary = {}
+	for fighter in fighters:
+		by_id[fighter.fighter_id] = fighter
+		_check(fighter.special_move != null, "%s needs a special move." % fighter.display_name)
+		_check(fighter.home_stage != null, "%s needs a home stage." % fighter.display_name)
+	_check(by_id.has(&"obama"), "Obama must be present in the catalog.")
+	_check(by_id.has(&"trump"), "Trump must be present in the catalog.")
+	if by_id.has(&"obama") and by_id.has(&"trump"):
+		_check(by_id[&"obama"].special_move.move_id == &"obamacare_sweep", "Obama's move resource must stay independently named.")
+		_check(by_id[&"trump"].special_move.move_id == &"maga_attack", "Trump's move resource must stay independently named.")
+		_check(by_id[&"obama"].special_move.attack_kind == "sweep", "Obama's signature move must use sweep behavior.")
+		_check(by_id[&"trump"].special_move.attack_kind == "projectile", "Trump's signature move must use projectile behavior.")
+		_check(by_id[&"obama"].home_stage.stage_id != by_id[&"trump"].home_stage.stage_id, "The starter fighters need distinct home stages.")
+		_check(by_id[&"obama"].hair_style == "close_crop" and by_id[&"trump"].hair_style == "swept", "The starter fighters must use distinct reusable art profiles.")
+		_check(by_id[&"obama"].tie_color != by_id[&"trump"].tie_color, "The starter fighters must have distinct costume palettes.")
+		_check_special_behaviors(by_id[&"obama"], by_id[&"trump"])
+	quit(1 if failed else 0)
+
+func _check_catalog_id_validation() -> void:
+	var seen_ids: Dictionary = {}
+	_check(Catalog._content_id_error(&"first", seen_ids, "fighter").is_empty(), "The first content ID must be accepted.")
+	seen_ids[&"first"] = true
+	_check(not Catalog._content_id_error(&"first", seen_ids, "fighter").is_empty(), "Duplicate content IDs must be rejected.")
+	_check(not Catalog._content_id_error(&"", seen_ids, "fighter").is_empty(), "Blank content IDs must be rejected.")
+
+func _check_custom_stage_layer() -> void:
+	var image := Image.create(8, 8, false, Image.FORMAT_RGBA8)
+	image.fill(Color(0.2, 0.6, 0.9))
+	var layer := StageLayer.new() as StageLayerDefinition
+	layer.texture = ImageTexture.create_from_image(image)
+	layer.position = Vector2(0, 200)
+	layer.scale = Vector2(4, 4)
+	layer.scroll_speed = Vector2(12, 0)
+	var stage := StageDefinition.new()
+	stage.background_layers.append(layer)
+	_check(stage.background_layers.size() == 1 and stage.background_layers[0].texture != null, "Stages must accept imported parallax texture layers.")
+	var backdrop := StageBackdrop.new() as StageBackdrop
+	backdrop.definition = stage
+	get_root().add_child(backdrop)
+	await process_frame
+	await process_frame
+	backdrop.free()
+
+func _check_special_behaviors(obama: FighterDefinition, trump: FighterDefinition) -> void:
+	var arena := Node2D.new()
+	get_root().add_child(arena)
+	var replacement_sound := AudioStreamWAV.new()
+	var replacement_move := obama.special_move.duplicate() as SpecialMoveDefinition
+	replacement_move.sound = replacement_sound
+	var sound_profile := obama.duplicate() as FighterDefinition
+	sound_profile.special_move = replacement_move
+	var sound_actor := FighterActor.new() as ExecutiveFighter
+	arena.add_child(sound_actor)
+	sound_actor.setup(sound_profile, 1, Vector2(100, 594), 1.0)
+	_check(sound_actor._special_sound.stream == replacement_sound, "A move resource must replace the generated cue with an assigned AudioStream.")
+	var obama_actor := FighterActor.new() as ExecutiveFighter
+	var target := FighterActor.new() as ExecutiveFighter
+	arena.add_child(obama_actor)
+	arena.add_child(target)
+	obama_actor.setup(obama, 1, Vector2(100, 594), 1.0)
+	target.setup(trump, 2, Vector2(220, 594), -1.0)
+	_check(obama_actor._make_tone(obama.special_move.effect_color).data.size() > 0, "A fallback move cue must have audio samples.")
+	_disable_audio(obama_actor)
+	_disable_audio(sound_actor)
+	target.step(0.016, 1.0, false, true, false, false, obama_actor)
+	_check(target.blocking, "Holding duck and moving away must enter block state.")
+	obama_actor.step(0.016, 0.0, false, false, false, true, target)
+	var blocked_sweep_damage := ceili(float(obama.special_move.damage) * 0.28)
+	_check(target.health == trump.max_health - blocked_sweep_damage, "A block must reduce Obamacare Sweep damage.")
+	var trump_actor := FighterActor.new() as ExecutiveFighter
+	var obama_target := FighterActor.new() as ExecutiveFighter
+	arena.add_child(trump_actor)
+	arena.add_child(obama_target)
+	trump_actor.setup(trump, 2, Vector2(100, 594), 1.0)
+	obama_target.setup(obama, 1, Vector2(220, 594), -1.0)
+	_disable_audio(trump_actor)
+	trump_actor.step(0.1, 0.0, false, false, false, true, obama_target)
+	_check(obama_target.health == obama.max_health - trump.special_move.damage, "MAGA Attack must travel as a projectile.")
+	var controller := MatchController.new()
+	controller._register_controls()
+	_check(InputMap.has_action("ed_p1_attack") and InputMap.action_get_events("ed_p1_attack").size() >= 2, "Player one must have keyboard and gamepad attack inputs.")
+	_check(InputMap.has_action("ed_p2_special") and InputMap.action_get_events("ed_p2_special").size() >= 2, "Player two must have keyboard and gamepad special inputs.")
+	_check(InputMap.action_get_events("ed_confirm").size() == 3, "Selection confirmation must accept Enter and both gamepads.")
+	Input.action_press("ed_p1_right")
+	_check(controller._read_player_one().direction > 0.0, "Player movement must read the shared keyboard and gamepad action map.")
+	Input.action_release("ed_p1_right")
+	controller.fighters.append(obama_actor)
+	controller.fighters.append(trump_actor)
+	obama_actor.position.x = 100.0
+	trump_actor.position.x = 120.0
+	controller._resolve_grounded_spacing()
+	_check(absf(trump_actor.position.x - obama_actor.position.x) >= 64.0, "Grounded fighters must not overlap.")
+	obama_actor.position.x = 100.0
+	trump_actor.position.x = 120.0
+	trump_actor.grounded = false
+	controller._resolve_grounded_spacing()
+	_check(absf(trump_actor.position.x - obama_actor.position.x) < 64.0, "Airborne fighters must keep cross-up movement.")
+	trump_actor.grounded = true
+	trump_actor.position.x = 400.0
+	var approach_input := controller._read_player_two()
+	_check(approach_input.direction == -1.0, "The CPU must approach from long range.")
+	trump_actor.position.x = 100.0
+	controller.elapsed = 4.0
+	var cpu_input := controller._read_player_two()
+	_check(controller.cpu_enabled, "The opening match must be ready for a solo player.")
+	_check(cpu_input.attack and cpu_input.special, "The CPU must attack when the opponent is in range.")
+	_check(controller._time_winner() == -1, "A tied timer must produce a drawn round.")
+	trump_actor.health -= 10
+	_check(controller._time_winner() == 0, "A timer decision must go to the fighter with more health.")
+	controller._finish_round(0)
+	_check(controller.round_wins[0] == 1 and not controller.match_over, "The first round win must keep the match alive.")
+	controller.roster.append(obama)
+	controller.roster.append(trump)
+	controller.selected_roster_indices = [0, 1]
+	controller._start_next_round()
+	_check(controller.round_number == 2 and not controller.round_finished and controller.fighters.size() == 2, "Enter must start a fresh next round with the same roster.")
+	controller._finish_round(0)
+	_check(controller.round_wins[0] == 2 and controller.match_over, "Two round wins must end the match.")
+	controller._reset_match()
+	_check(controller.round_wins == [0, 0] and controller.round_number == 1 and not controller.match_over, "A rematch must reset the complete set score.")
+	controller.free()
+	arena.free()
+
+func _disable_audio(fighter: ExecutiveFighter) -> void:
+	fighter._special_sound.free()
+	fighter._special_sound = null
+
+func _check(condition: bool, message: String) -> void:
+	if not condition:
+		failed = true
+		push_error(message)
+

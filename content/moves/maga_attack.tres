@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="SpecialMoveDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/data/special_move_definition.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+move_id = &"maga_attack"
+display_name = "MAGA ATTACK!"
+input_hint = "L"
+attack_kind = "projectile"
+damage = 19
+speed = 560.0
+cooldown = 1.05
+effect_color = Color(1, 0.32, 0.2, 1)
+

@@ -1,0 +1,48 @@
+# Executive Disorder
+
+Executive Disorder is a 2D political brawler made with Godot 4.8. The opening match is Obama versus Trump, with solo CPU and local two-player modes. Fighters, signature moves, and stages are data resources; the shared actor and match code discovers content from folders.
+
+## Run
+
+Open this folder in Godot 4.8 or run:
+
+```sh
+godot --path .
+```
+
+## Controls
+
+| Action | Player 1 | Player 2 |
+| --- | --- | --- |
+| Move | A / D | Left / Right |
+| Jump | W | Up |
+| Duck / block | S; hold away from opponent to block | Down; hold away from opponent to block |
+| Strike | F | K |
+| Signature move | G | L |
+| Character select | C, then Q / E | C, then U / O |
+| CPU / local versus | C, then V | C, then V |
+
+Press Enter to start after selecting characters. Press Escape to return to the match. F1 changes the arena. R starts a rematch.
+The match starts against the CPU. Press C, then V, then Enter to switch to local two-player mode.
+Matches are best of three rounds. Enter starts the next round; the timer awards the round to the fighter with more health, or a draw when health is tied.
+
+Two gamepads use the same mappings as the player slots: controller 0 for Player 1 and controller 1 for Player 2. Left stick or D-pad moves; A jumps, B ducks or cancels, X strikes, and Y uses the signature move. Shoulder buttons cycle fighters; Start confirms the selection. Back opens character select; Player 1's right stick click toggles CPU versus local mode.
+
+## Add content
+
+1. Duplicate a fighter resource under `content/fighters/` and set a unique `fighter_id`, display details, palette, hair, eyewear, facial hair, headwear, body width, movement values, a `special_move`, and a `home_stage`.
+2. Duplicate a move resource under `content/moves/`. Change its `move_id`, `display_name`, damage, speed, cooldown, attack kind (`projectile` or `sweep`), and effect color. Assign an `AudioStream` to `sound` to replace the generated cue.
+3. Duplicate a stage resource under `content/stages/` and give it a unique `stage_id`. The built-in backdrop animates both `capitol` and `chicago` set dressing styles. For new scenery, add `StageLayerDefinition` resources to `background_layers`; each texture layer can scroll at its own rate for parallax.
+4. No roster list entry is needed. The character select screen reads every `.tres` file in `content/fighters/`; arena cycling reads every `.tres` file in `content/stages/`.
+
+The game starts with fighter IDs `obama` and `trump`. Keep these IDs if you want the starter matchup to remain available.
+
+## Checks
+
+Run the resource smoke test and a short headless scene launch:
+
+```sh
+godot --headless --path . --script res://tests/content_catalog_smoke.gd
+godot --headless --path . --quit-after 5
+```
+

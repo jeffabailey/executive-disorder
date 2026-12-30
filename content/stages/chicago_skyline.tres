@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="StageDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/data/stage_definition.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+stage_id = &"chicago_skyline"
+display_name = "LAKEFRONT SUMMIT"
+subtitle = "CHICAGO, ILLINOIS  |  CITY LIGHTS"
+sky_top = Color(0.035, 0.13, 0.25, 1)
+sky_bottom = Color(0.16, 0.43, 0.55, 1)
+far_color = Color(0.13, 0.29, 0.39, 1)
+ground_color = Color(0.045, 0.12, 0.2, 1)
+accent_color = Color(0.37, 0.89, 0.91, 1)
+skyline_style = "chicago"
+

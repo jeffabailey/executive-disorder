@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="FighterDefinition" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://src/data/fighter_definition.gd" id="1"]
+[ext_resource type="Resource" path="res://content/moves/obamacare_sweep.tres" id="2"]
+[ext_resource type="Resource" path="res://content/stages/chicago_skyline.tres" id="3"]
+
+[resource]
+script = ExtResource("1")
+fighter_id = &"obama"
+display_name = "OBAMA"
+title = "THE COMMUNITY ORGANIZER"
+suit_color = Color(0.08, 0.17, 0.31, 1)
+accent_color = Color(0.2, 0.77, 0.96, 1)
+skin_color = Color(0.37, 0.22, 0.16, 1)
+hair_style = "close_crop"
+hair_color = Color(0.145, 0.157, 0.165, 1)
+tie_color = Color(0.224, 0.471, 0.722, 1)
+body_width_scale = 0.96
+portrait_tag = "O"
+walk_speed = 255.0
+jump_velocity = 535.0
+basic_damage = 8
+special_move = ExtResource("2")
+home_stage = ExtResource("3")
+

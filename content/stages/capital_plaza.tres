@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="StageDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/data/stage_definition.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+stage_id = &"capital_plaza"
+display_name = "THE CAPITAL PLAZA"
+subtitle = "WASHINGTON, D.C.  |  SUNSET SESSION"
+sky_top = Color(0.055, 0.09, 0.2, 1)
+sky_bottom = Color(0.78, 0.31, 0.29, 1)
+far_color = Color(0.17, 0.22, 0.36, 1)
+ground_color = Color(0.08, 0.12, 0.2, 1)
+accent_color = Color(1, 0.76, 0.35, 1)
+skyline_style = "capitol"
+
