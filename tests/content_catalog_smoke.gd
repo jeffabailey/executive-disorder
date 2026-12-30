@@ -131,6 +131,9 @@ func _check_opening_flow() -> void:
 	title.confirm()
 	_check(title.phase == TitleSequence.Phase.TITLE and game.screen == MatchController.Screen.TITLE, "The first press must skip to the title.")
 	_check(title.camera_top() == 0.0 and street > 0.0, "The camera must climb from the street to the sky.")
+	title.step(1.0)
+	for duelist in title._duelists:
+		_check(duelist.visible and Rect2(Vector2.ZERO, TitleSequence.VIEW).has_point(duelist.position - Vector2(0, 200)), "Both fighters must stand on the title screen.")
 	title.confirm()
 	_check(game.screen == MatchController.Screen.SELECT and not title.visible, "A press on the title must open character select.")
 	_tap(game, "ed_cancel")
