@@ -20,6 +20,7 @@ func _run_checks() -> void:
 	_check_art_stage(stages, &"capital_plaza")
 	_check_art_stage(stages, &"mar_a_lago")
 	_check_parallax_coverage(stages)
+	await _check_opening_flow()
 	var by_id: Dictionary = {}
 	for fighter in fighters:
 		by_id[fighter.fighter_id] = fighter
@@ -84,6 +85,52 @@ func _check_art_stage(stages: Array[StageDefinition], stage_id: StringName) -> v
 			_check(texture != null and texture.get_size() == animation.get_size(), "Animation frame %d must exist and match the first frame's size." % frame)
 			_check(animation.get_frame_duration(frame) > 0.0, "Animation frame %d needs a positive duration." % frame)
 	_check(animated_layers == 3, "The %s stage needs crowd, joke, and runner animations." % stage_id)
+
+func _check_opening_flow() -> void:
+	var game := (load("res://scenes/main.tscn") as PackedScene).instantiate() as MatchController
+	get_root().add_child(game)
+	game.set_process(false)
+	var title := game.title
+	_check(game.screen == MatchController.Screen.TITLE and title.visible, "The game must open on the title sequence.")
+	_check(not game.fighters[0].visible, "The match fighters must stay hidden during the opening.")
+	_check(title.phase == TitleSequence.Phase.FACE_OFF, "The opening must start with the street face-off.")
+	var street := title.camera_top()
+	var seen: Array[int] = []
+	for tick in range(500):
+		title.step(0.05)
+		if not seen.has(title.phase):
+			seen.append(title.phase)
+		if seen.has(TitleSequence.Phase.TITLE) and title.phase == TitleSequence.Phase.FACE_OFF:
+			break
+	_check(seen == [0, 1, 2, 3] and title.phase == TitleSequence.Phase.FACE_OFF, "The opening must run in order and then repeat.")
+	_check(is_equal_approx(game.round_seconds, 99.0), "The match clock must not run behind the title.")
+	title.confirm()
+	_check(title.phase == TitleSequence.Phase.TITLE and game.screen == MatchController.Screen.TITLE, "The first press must skip to the title.")
+	_check(title.camera_top() == 0.0 and street > 0.0, "The camera must climb from the street to the sky.")
+	title.confirm()
+	_check(game.screen == MatchController.Screen.SELECT and not title.visible, "A press on the title must open character select.")
+	_tap(game, "ed_cancel")
+	_check(game.screen == MatchController.Screen.TITLE, "Cancel must return to the title when select opened from it.")
+	title.confirm()
+	Input.action_press("ed_confirm")
+	game._process(0.01)
+	_check(game.screen == MatchController.Screen.VERSUS, "Confirming the fighters must show the versus screen.")
+	game._process(0.01)
+	_check(game.screen == MatchController.Screen.VERSUS, "A held confirm button must not skip the versus screen.")
+	Input.action_release("ed_confirm")
+	game._process(MatchController.VERSUS_SECONDS)
+	_check(game.screen == MatchController.Screen.MATCH and game.fighters[0].visible, "The match must follow the versus screen.")
+	_tap(game, "ed_open_select")
+	_tap(game, "ed_cancel")
+	_check(game.screen == MatchController.Screen.MATCH, "Cancel must return to a match in progress.")
+	await process_frame
+	game.free()
+
+func _tap(game: MatchController, action: String) -> void:
+	Input.action_press(action)
+	game._process(0.01)
+	Input.action_release(action)
+	game._process(0.01)
 
 func _check_parallax_coverage(stages: Array[StageDefinition]) -> void:
 	for stage in stages:

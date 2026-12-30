@@ -3,6 +3,11 @@ extends Node2D
 
 const Fighter = preload("res://src/actors/fighter.gd")
 const Catalog = preload("res://src/data/content_catalog.gd")
+const VersusLabel = preload("res://content/title/versus.png")
+const VERSUS_SECONDS := 2.6
+
+enum Screen { TITLE, SELECT, VERSUS, MATCH }
+
 @onready var backdrop: StageBackdrop = $StageBackdrop
 var fighters: Array[ExecutiveFighter] = []
 var roster: Array[FighterDefinition] = []
@@ -17,7 +22,10 @@ var match_over := false
 var winner_text := ""
 var announcer_text := "FIGHT!"
 var announcer_time := 2.4
-var selecting := false
+var screen := Screen.TITLE
+var select_return_screen := Screen.TITLE
+var versus_time := 0.0
+var title: TitleSequence
 var cpu_enabled := true
 var selected_roster_indices := [0, 1]
 var selection_backup_indices: Array = []
@@ -37,16 +45,52 @@ func _ready() -> void:
 	selected_roster_indices[1] = roster.find(trump) if trump != null else mini(1, roster.size() - 1)
 	_load_stage(stages.find(obama.home_stage) if obama != null else 0)
 	_spawn_fighters()
+	title = TitleSequence.new()
+	title.z_index = 20
+	add_child(title)
+	title.setup(_selected_profile(0), _selected_profile(1))
+	title.started.connect(_open_selection.bind(Screen.TITLE))
+	_show_screen(Screen.TITLE)
 
 func _process(delta: float) -> void:
 	elapsed += delta
-	if not selecting and _edge_action("ed_open_select", "select_screen"):
-		selection_backup_indices = selected_roster_indices.duplicate()
-		selecting = true
-	if selecting:
-		_process_selection()
-		queue_redraw()
-		return
+	match screen:
+		Screen.TITLE:
+			if _edge_action("ed_confirm", "confirm_selection"):
+				title.confirm()
+			else:
+				title.step(delta)
+		Screen.SELECT:
+			_process_selection()
+		Screen.VERSUS:
+			versus_time = maxf(0.0, versus_time - delta)
+			if versus_time <= 0.0 or _edge_action("ed_confirm", "confirm_selection"):
+				begin_match()
+		Screen.MATCH:
+			if _edge_action("ed_open_select", "select_screen"):
+				_open_selection(Screen.MATCH)
+			else:
+				_process_match(delta)
+	queue_redraw()
+
+## Starts a fresh match at once, without the title, select, or versus screens.
+func begin_match() -> void:
+	_reset_match()
+	_show_screen(Screen.MATCH)
+
+func _show_screen(next: Screen) -> void:
+	screen = next
+	if title != null:
+		title.visible = screen == Screen.TITLE
+	for fighter in fighters:
+		fighter.visible = screen == Screen.MATCH
+
+func _open_selection(return_screen: Screen) -> void:
+	select_return_screen = return_screen
+	selection_backup_indices = selected_roster_indices.duplicate()
+	_show_screen(Screen.SELECT)
+
+func _process_match(delta: float) -> void:
 	announcer_time = maxf(0.0, announcer_time - delta)
 	if not round_finished:
 		round_seconds = maxf(0.0, round_seconds - delta)
@@ -66,9 +110,17 @@ func _process(delta: float) -> void:
 			fighters[1].step(delta, p2.direction, p2.jump, p2.duck, p2.attack, p2.special, fighters[0])
 			_resolve_grounded_spacing()
 	_update_backdrop_focus()
-	queue_redraw()
 
 func _draw() -> void:
+	match screen:
+		Screen.SELECT:
+			_draw_selection_screen()
+		Screen.VERSUS:
+			_draw_versus_screen()
+		Screen.MATCH:
+			_draw_match()
+
+func _draw_match() -> void:
 	_draw_header()
 	_draw_health_bars()
 	_draw_lower_panels()
@@ -80,8 +132,6 @@ func _draw() -> void:
 		_draw_center_label(winner_text, 345, 36, Color(1, 0.84, 0.49), 1.0)
 		var prompt := "PRESS R TO RUN IT BACK" if match_over else "PRESS ENTER FOR NEXT ROUND     R REMATCH"
 		_draw_center_label(prompt, 395, 16, Color(0.9, 0.93, 1), 1.0)
-	if selecting:
-		_draw_selection_screen()
 
 func _read_player_one() -> Dictionary:
 	var direction := Input.get_axis("ed_p1_left", "ed_p1_right")
@@ -341,12 +391,14 @@ func _process_selection() -> void:
 			var home_stage_index := stages.find(first.home_stage)
 			if home_stage_index >= 0:
 				_load_stage(home_stage_index)
-		selecting = false
-		_reset_match()
+		versus_time = VERSUS_SECONDS
+		_show_screen(Screen.VERSUS)
 	elif _edge_action("ed_cancel", "cancel_selection"):
 		if selection_backup_indices.size() == 2:
 			selected_roster_indices = selection_backup_indices.duplicate()
-		selecting = false
+		if select_return_screen == Screen.TITLE:
+			title.skip_to_title()
+		_show_screen(select_return_screen)
 
 func _cycle_selection(player_index: int, direction: int) -> void:
 	selected_roster_indices[player_index] = posmod(selected_roster_indices[player_index] + direction, roster.size())
@@ -381,7 +433,31 @@ func _draw_selection_screen() -> void:
 	_draw_center_label("V / R3  %s       START  FIGHT       B / ESC  RETURN" % ("CPU" if cpu_enabled else "LOCAL VS"), 595, 13, Color(0.9, 0.93, 0.98), 1.0)
 	_draw_center_label("%d EXECUTIVES IN THE ROSTER" % roster.size(), 641, 10, Color(0.56, 0.68, 0.84), 1.0)
 
-func _draw_roster_portrait(profile: FighterDefinition, center: Vector2) -> void:
+func _draw_versus_screen() -> void:
+	var arrival := smoothstep(0.0, 1.0, (VERSUS_SECONDS - versus_time) / 0.35)
+	var halves: Array[PackedVector2Array] = [
+		PackedVector2Array([Vector2(0, 0), Vector2(720, 0), Vector2(560, 720), Vector2(0, 720)]),
+		PackedVector2Array([Vector2(720, 0), Vector2(1280, 0), Vector2(1280, 720), Vector2(560, 720)]),
+	]
+	for player_index in range(2):
+		var profile := _selected_profile(player_index)
+		if profile == null:
+			continue
+		var side := -1.0 if player_index == 0 else 1.0
+		draw_colored_polygon(halves[player_index], profile.accent_color.darkened(0.62))
+		var center := Vector2(640.0 + side * lerpf(900.0, 350.0, arrival), 300)
+		draw_set_transform(center, 0.0, Vector2(3.6, 3.6))
+		_draw_roster_portrait(profile, Vector2.ZERO, false)
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		var font := ThemeDB.fallback_font
+		draw_string(font, Vector2(center.x - 250, 545), profile.display_name, HORIZONTAL_ALIGNMENT_CENTER, 500, 52, Color(0.97, 0.98, 1))
+		draw_string(font, Vector2(center.x - 250, 580), profile.title, HORIZONTAL_ALIGNMENT_CENTER, 500, 17, profile.accent_color.lightened(0.25))
+	draw_line(Vector2(720, 0), Vector2(560, 720), Color(1, 0.83, 0.3), 8.0)
+	draw_texture(VersusLabel, Vector2(640, 330) - VersusLabel.get_size() * 0.5)
+	if backdrop.definition != null:
+		_draw_center_label(backdrop.definition.display_name, 672, 24, Color(1, 0.88, 0.52), 1.0)
+
+func _draw_roster_portrait(profile: FighterDefinition, center: Vector2, show_tag: bool = true) -> void:
 	draw_circle(center, 46.0, Color(profile.accent_color, 0.12))
 	draw_circle(center, 37.0, Color(0.07, 0.1, 0.18))
 	draw_rect(Rect2(center.x - 26, center.y + 3, 52, 39), profile.suit_color)
@@ -392,7 +468,8 @@ func _draw_roster_portrait(profile: FighterDefinition, center: Vector2) -> void:
 		draw_polygon(PackedVector2Array([center + Vector2(-20, -16), center + Vector2(-21, -32), center + Vector2(-4, -37), center + Vector2(3, -30), center + Vector2(22, -34), center + Vector2(18, -16)]), PackedColorArray([profile.hair_color]))
 	elif profile.hair_style != "bald":
 		draw_arc(center + Vector2(0, -13), 21, PI, TAU, 20, profile.hair_color, 8.0)
-	draw_string(ThemeDB.fallback_font, center + Vector2(-22, 5), profile.portrait_tag, HORIZONTAL_ALIGNMENT_CENTER, 44, 10, Color(1, 1, 1, 0.82))
+	if show_tag:
+		draw_string(ThemeDB.fallback_font, center + Vector2(-22, 5), profile.portrait_tag, HORIZONTAL_ALIGNMENT_CENTER, 44, 10, Color(1, 1, 1, 0.82))
 
 func _on_knockout(fighter: ExecutiveFighter) -> void:
 	var winner_index := 1 if fighter == fighters[0] else 0

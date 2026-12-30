@@ -22,8 +22,8 @@ godot --path .
 | Character select | C, then Q / E | C, then U / O |
 | CPU / local versus | C, then V | C, then V |
 
-Press Enter to start after selecting characters. Press Escape to return to the match. F1 changes the arena. R starts a rematch.
-The match starts against the CPU. Press C, then V, then Enter to switch to local two-player mode.
+The game opens with an arcade-style sequence: a street face-off, a camera climb, and the title screen. It repeats until you start. Press Enter (or Start) to skip to the title, and again to open character select. Enter confirms the fighters and shows the versus screen; press it again to skip that. Escape goes back to the title, or to the match if you opened character select during one. F1 changes the arena. R starts a rematch.
+The match starts against the CPU. Press V in character select to switch to local two-player mode.
 Matches are best of three rounds. Enter starts the next round; the timer awards the round to the fighter with more health, or a draw when health is tied.
 
 Two gamepads use the same mappings as the player slots: controller 0 for Player 1 and controller 1 for Player 2. Left stick or D-pad moves; A jumps, B ducks or cancels, X strikes, and Y uses the signature move. Shoulder buttons cycle fighters; Start confirms the selection. Back opens character select; Player 1's right stick click toggles CPU versus local mode.
