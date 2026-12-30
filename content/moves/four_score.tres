@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="SpecialMoveDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/data/special_move_definition.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+move_id = &"four_score"
+display_name = "FOUR SCORE!"
+input_hint = "G"
+attack_kind = "projectile"
+damage = 20
+speed = 500.0
+cooldown = 1.1
+effect_color = Color(1.000, 0.843, 0.416, 1)

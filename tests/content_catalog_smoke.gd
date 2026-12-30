@@ -29,6 +29,9 @@ func _run_checks() -> void:
 		_check(fighter.home_stage != null, "%s needs a home stage." % fighter.display_name)
 	_check(by_id.has(&"obama"), "Obama must be present in the catalog.")
 	_check(by_id.has(&"trump"), "Trump must be present in the catalog.")
+	_check(by_id.has(&"lincoln"), "Lincoln must be present in the catalog.")
+	if by_id.has(&"lincoln"):
+		_check_fighter_art(by_id[&"lincoln"])
 	if by_id.has(&"obama") and by_id.has(&"trump"):
 		_check(by_id[&"obama"].special_move.move_id == &"obamacare_sweep", "Obama's move resource must stay independently named.")
 		_check(by_id[&"trump"].special_move.move_id == &"maga_attack", "Trump's move resource must stay independently named.")

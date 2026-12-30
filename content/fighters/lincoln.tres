@@ -1,0 +1,29 @@
+[gd_resource type="Resource" script_class="FighterDefinition" load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://src/data/fighter_definition.gd" id="1"]
+[ext_resource type="Resource" path="res://content/moves/four_score.tres" id="2"]
+[ext_resource type="Resource" path="res://content/stages/capital_plaza.tres" id="3"]
+[ext_resource type="Texture2D" path="res://content/fighters/lincoln/sheet.png" id="4"]
+[ext_resource type="Texture2D" path="res://content/fighters/lincoln/portrait.png" id="5"]
+
+[resource]
+script = ExtResource("1")
+fighter_id = &"lincoln"
+display_name = "LINCOLN"
+title = "THE RAIL SPLITTER"
+suit_color = Color(0.165, 0.169, 0.200, 1)
+accent_color = Color(0.949, 0.757, 0.306, 1)
+skin_color = Color(0.839, 0.604, 0.416, 1)
+hair_style = "close_crop"
+hair_color = Color(0.141, 0.110, 0.098, 1)
+tie_color = Color(0.247, 0.373, 0.561, 1)
+facial_hair = "full_beard"
+body_width_scale = 0.92
+portrait_tag = "L"
+walk_speed = 225.0
+jump_velocity = 520.0
+basic_damage = 9
+special_move = ExtResource("2")
+home_stage = ExtResource("3")
+sprite_sheet = ExtResource("4")
+portrait = ExtResource("5")
