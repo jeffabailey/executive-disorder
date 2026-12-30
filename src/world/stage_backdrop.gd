@@ -25,10 +25,10 @@ func _draw() -> void:
 		var blend := float(band) / 35.0
 		var color := definition.sky_top.lerp(definition.sky_bottom, blend)
 		draw_rect(Rect2(0, band * 12.0, w, 13), color)
-	_draw_sun(w)
+	_draw_sun()
 	_draw_clouds(w)
 	if definition.background_layers.is_empty():
-		_draw_skyline(w)
+		_draw_capitol()
 	else:
 		_draw_custom_layers(w)
 	if not definition.draw_procedural_foreground:
@@ -38,9 +38,9 @@ func _draw() -> void:
 	draw_rect(Rect2(0, 584, w, 5), definition.accent_color.darkened(0.15))
 	_draw_stage_lights(w)
 
-func _draw_sun(w: float) -> void:
-	var center := Vector2(1005, 216) if definition.skyline_style == "capitol" else Vector2(1010, 166)
-	var radius := 76.0 if definition.skyline_style == "capitol" else 47.0
+func _draw_sun() -> void:
+	var center := Vector2(1005, 216)
+	var radius := 76.0
 	draw_circle(center, radius + 12, Color(definition.accent_color, 0.08))
 	draw_circle(center, radius, definition.accent_color)
 	for ray in range(10):
@@ -56,12 +56,6 @@ func _draw_clouds(w: float) -> void:
 		var tint := Color(0.85, 0.79, 0.82, 0.10)
 		_draw_oval(Rect2(x, y, 122, 19), tint)
 		_draw_oval(Rect2(x + 25, y - 10, 62, 28), tint)
-
-func _draw_skyline(w: float) -> void:
-	if definition.skyline_style == "capitol":
-		_draw_capitol()
-	else:
-		_draw_chicago(w)
 
 func _draw_custom_layers(viewport_width: float) -> void:
 	for layer in definition.background_layers:
@@ -103,30 +97,6 @@ func _draw_capitol() -> void:
 		var x := float(i) * 72.0 - 10.0
 		var y := 509.0 + float((i * 37) % 54)
 		_draw_silhouette(Vector2(x, y), 0.72 + float(i % 3) * 0.08)
-	_draw_flags()
-
-func _draw_chicago(w: float) -> void:
-	var color := definition.far_color
-	draw_rect(Rect2(0, 474, w, 110), Color(0.06, 0.27, 0.36, 0.43))
-	for i in range(17):
-		var x := float(i) * 81.0 - 16.0
-		var height := 96.0 + float((i * 67) % 150)
-		var width := 47.0 + float((i * 17) % 32)
-		draw_rect(Rect2(x, 584.0 - height, width, height), color.lightened(float(i % 4) * 0.025))
-		if i % 3 == 0:
-			draw_polygon(PackedVector2Array([Vector2(x + width * 0.2, 584.0 - height), Vector2(x + width * 0.5, 548.0 - height), Vector2(x + width * 0.8, 584.0 - height)]), PackedColorArray([color.lightened(0.05)]))
-		for wx in range(int(x + 8), int(x + width - 4), 13):
-			for wy in range(int(584.0 - height + 14), 573, 23):
-				var twinkle := 0.5 + 0.5 * sin(elapsed * 1.5 + float(wx + wy))
-				draw_rect(Rect2(wx, wy, 4, 7), Color(0.95, 0.75, 0.4, 0.35 + twinkle * 0.5))
-	# The elevated train sweeps through the skyline on a looping track.
-	var train_x := fposmod(elapsed * 62.0, w + 260.0) - 260.0
-	draw_line(Vector2(0, 461), Vector2(w, 461), Color(0.1, 0.16, 0.22), 8.0)
-	draw_line(Vector2(0, 471), Vector2(w, 471), Color(0.5, 0.68, 0.68, 0.7), 2.0)
-	draw_rect(Rect2(train_x, 430, 230, 26), Color(0.74, 0.79, 0.79))
-	draw_rect(Rect2(train_x + 10, 435, 210, 5), definition.accent_color)
-	for wx in range(0, 230, 33):
-		draw_rect(Rect2(train_x + wx + 9, 439, 21, 11), Color(0.12, 0.25, 0.33))
 	_draw_flags()
 
 func _draw_silhouette(pos: Vector2, scale: float) -> void:

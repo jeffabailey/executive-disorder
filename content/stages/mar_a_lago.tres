@@ -105,6 +105,5 @@ sky_bottom = Color(0.949, 0.627, 0.322, 1)
 far_color = Color(0.725, 0.376, 0.416, 1)
 ground_color = Color(0.843, 0.604, 0.447, 1)
 accent_color = Color(0.847, 0.157, 0.227, 1)
-skyline_style = "capitol"
 background_layers = Array[ExtResource("2")]([SubResource("layer_plate"), SubResource("layer_crowd"), SubResource("layer_gag"), SubResource("layer_runner")])
 draw_procedural_foreground = false

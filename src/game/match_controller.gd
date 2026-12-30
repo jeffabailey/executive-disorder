@@ -47,7 +47,7 @@ func _ready() -> void:
 	var trump := _find_fighter(&"trump")
 	selected_roster_indices[0] = roster.find(obama) if obama != null else 0
 	selected_roster_indices[1] = roster.find(trump) if trump != null else mini(1, roster.size() - 1)
-	_load_stage(stages.find(obama.home_stage) if obama != null else 0)
+	_load_home_stage()
 	_spawn_fighters()
 	title = TitleSequence.new()
 	title.z_index = 20
@@ -101,7 +101,7 @@ func _process_match(delta: float) -> void:
 		round_seconds = maxf(0.0, round_seconds - delta)
 		if round_seconds <= 0.0:
 			_finish_round(_time_winner())
-	if _edge(KEY_F1, "stage"):
+	if _edge_action("ed_change_stage"):
 		_load_stage((stage_index + 1) % stages.size())
 	if _edge(KEY_R, "reset"):
 		_reset_match()
@@ -182,6 +182,7 @@ func _register_controls() -> void:
 		_add_menu_action("ed_cancel", KEY_ESCAPE, device, JOY_BUTTON_B)
 		# Start only: a player still mashing A must not skip the round result.
 		_add_menu_action("ed_advance", KEY_ENTER, device, JOY_BUTTON_START)
+		_add_menu_action("ed_change_stage", KEY_F1, device, JOY_BUTTON_RIGHT_SHOULDER)
 		var select_prefix := "ed_p%d_select_" % (device + 1)
 		_add_joy_button(select_prefix + "prev", device, JOY_BUTTON_DPAD_LEFT)
 		_add_joy_button(select_prefix + "next", device, JOY_BUTTON_DPAD_RIGHT)
@@ -324,6 +325,10 @@ func _spawn_fighters() -> void:
 	fighters.append(left)
 	fighters.append(right)
 
+## The fighter on the right defends their home stage.
+func _load_home_stage() -> void:
+	_load_stage(maxi(0, stages.find(_selected_profile(1).home_stage)))
+
 func _load_stage(index: int) -> void:
 	if stages.is_empty():
 		return
@@ -425,11 +430,7 @@ func _process_selection() -> void:
 	if _edge_action("ed_toggle_mode"):
 		cpu_enabled = not cpu_enabled
 	if _edge_action("ed_confirm"):
-		var first := _selected_profile(0)
-		if first != null and first.home_stage != null:
-			var home_stage_index := stages.find(first.home_stage)
-			if home_stage_index >= 0:
-				_load_stage(home_stage_index)
+		_load_home_stage()
 		versus_time = VERSUS_SECONDS
 		_show_screen(Screen.VERSUS)
 	elif _edge_action("ed_cancel"):
@@ -540,7 +541,7 @@ func _draw_header() -> void:
 	var timer := "%02d" % ceili(round_seconds)
 	draw_string(font, Vector2(610, 62), timer, HORIZONTAL_ALIGNMENT_CENTER, 60, 30, Color(1, 0.92, 0.72))
 	draw_string(font, Vector2(585, 84), "ROUND %02d" % round_number, HORIZONTAL_ALIGNMENT_CENTER, 110, 10, Color(0.6, 0.7, 0.85))
-	draw_string(font, Vector2(1062, 38), "F1  CHANGE ARENA", HORIZONTAL_ALIGNMENT_RIGHT, 180, 11, Color(0.73, 0.81, 0.92))
+	draw_string(font, Vector2(1062, 38), "F1 / RB  CHANGE SCENE", HORIZONTAL_ALIGNMENT_RIGHT, 180, 11, Color(0.73, 0.81, 0.92))
 	draw_string(font, Vector2(1062, 57), "R  REMATCH    C / BACK  FIGHTERS", HORIZONTAL_ALIGNMENT_RIGHT, 180, 11, Color(0.73, 0.81, 0.92))
 	if backdrop.definition != null:
 		draw_string(font, Vector2(640, 107), backdrop.definition.display_name, HORIZONTAL_ALIGNMENT_CENTER, 340, 10, Color(0.96, 0.75, 0.41))

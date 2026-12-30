@@ -10,7 +10,6 @@ extends Resource
 @export var far_color: Color = Color("26365e")
 @export var ground_color: Color = Color("17243a")
 @export var accent_color: Color = Color("ffc857")
-@export var skyline_style: String = "capitol"
 @export var background_layers: Array[StageLayerDefinition] = []
 ## Turn off when the imported layers already include a crowd and a floor.
 @export var draw_procedural_foreground: bool = true

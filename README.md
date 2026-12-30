@@ -22,7 +22,7 @@ godot --path .
 | Character select | C, then Q / E | C, then U / O |
 | CPU / local versus | C, then V | C, then V |
 
-The game opens with an arcade-style sequence: a street face-off, a camera climb, and the title screen. It repeats until you start. Press Enter (or Start) to skip to the title, and again to open character select. Enter confirms the fighters and shows the versus screen; press it again to skip that. Escape goes back to the title, or to the match if you opened character select during one. F1 changes the arena. R starts a rematch.
+The game opens with an arcade-style sequence: a street face-off, a camera climb, and the title screen. It repeats until you start. Press Enter (or Start) to skip to the title, and again to open character select. Enter confirms the fighters and shows the versus screen; press it again to skip that. Escape goes back to the title, or to the match if you opened character select during one. The match uses the home stage of the fighter on the right; F1 changes the scene. R starts a rematch.
 The match starts against the CPU. Press V in character select to switch to local two-player mode.
 Matches are best of three rounds. Enter starts the next round, or a rematch after the match; the timer awards the round to the fighter with more health, or a draw when health is tied.
 
@@ -41,17 +41,18 @@ Connect a controller before or during play; there is nothing to set up. Controll
 | Next round, rematch | Start |
 | Choose fighter | D-pad, stick, or shoulder buttons, left / right |
 | Choose the CPU opponent | Player 1: D-pad or stick, up / down |
+| Change scene | Right shoulder button (RB) during a match |
 | Character select | Back |
 | Return from character select | B |
 | CPU / local versus | Player 1: right stick click in character select |
 
-F1 (change the arena) and R (rematch during a match) are keyboard only.
+R (rematch during a match) is keyboard only.
 
 ## Add content
 
 1. Duplicate a fighter resource under `content/fighters/` and set a unique `fighter_id`, display details, palette, hair, eyewear, facial hair, headwear, body width, movement values, a `special_move`, and a `home_stage`. For pixel art, set `sprite_sheet` to a 4x6 sheet of 480x420 cells (facing right, feet at 215, 412, in the order of `ExecutiveFighter.Pose`) and `portrait` to a square image. Without a sheet, the game draws the fighter from the palette.
 2. Duplicate a move resource under `content/moves/`. Change its `move_id`, `display_name`, damage, speed, cooldown, attack kind (`projectile` or `sweep`), and effect color. Assign an `AudioStream` to `sound` to replace the generated cue.
-3. Duplicate a stage resource under `content/stages/` and give it a unique `stage_id`. The built-in backdrop animates both `capitol` and `chicago` set dressing styles. For new scenery, add `StageLayerDefinition` resources to `background_layers`; each texture layer can scroll at its own rate, and `parallax_shift` slides it against the fighters. Use an `AnimatedTexture` for looping frames. Set `draw_procedural_foreground` to `false` when the art includes its own crowd and floor. `capital_plaza.tres` is an example.
+3. Duplicate a stage resource under `content/stages/` and give it a unique `stage_id`. Without layers, the built-in backdrop draws a procedural Capitol. For new scenery, add `StageLayerDefinition` resources to `background_layers`; each texture layer can scroll at its own rate, and `parallax_shift` slides it against the fighters. Use an `AnimatedTexture` for looping frames. Set `draw_procedural_foreground` to `false` when the art includes its own crowd and floor. `capital_plaza.tres` is an example.
 4. No roster list entry is needed. The character select screen reads every `.tres` file in `content/fighters/`; arena cycling reads every `.tres` file in `content/stages/`.
 
 The game starts with fighter IDs `obama` and `trump`. Keep these IDs if you want the starter matchup to remain available.

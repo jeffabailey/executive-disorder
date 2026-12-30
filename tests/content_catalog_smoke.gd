@@ -36,6 +36,7 @@ func _run_checks() -> void:
 		_check(by_id[&"trump"].special_move.attack_kind == "projectile", "Trump's signature move must use projectile behavior.")
 		_check(by_id[&"obama"].home_stage.stage_id != by_id[&"trump"].home_stage.stage_id, "The starter fighters need distinct home stages.")
 		_check(by_id[&"trump"].home_stage.stage_id == &"mar_a_lago", "Trump's home stage must be Mar-a-Lago.")
+		_check(by_id[&"obama"].home_stage.stage_id == &"capital_plaza", "Obama's home stage must be the Capital Plaza.")
 		_check(by_id[&"obama"].hair_style == "close_crop" and by_id[&"trump"].hair_style == "swept", "The starter fighters must use distinct reusable art profiles.")
 		_check(by_id[&"obama"].tie_color != by_id[&"trump"].tie_color, "The starter fighters must have distinct costume palettes.")
 		_check_fighter_art(by_id[&"obama"])
@@ -134,6 +135,7 @@ func _check_gamepad_flow() -> void:
 	var game := (load("res://scenes/main.tscn") as PackedScene).instantiate() as MatchController
 	get_root().add_child(game)
 	game.set_process(false)
+	_check(_shows_right_home_stage(game), "The game must open on the right fighter's home stage.")
 	_tap_pad(game, 0, JOY_BUTTON_A)
 	_tap_pad(game, 0, JOY_BUTTON_START)
 	_check(game.screen == MatchController.Screen.SELECT, "A and Start must open character select.")
@@ -150,6 +152,7 @@ func _check_gamepad_flow() -> void:
 	_check(game.selected_roster_indices == picks, "Player one must not change player two's fighter in local versus.")
 	_tap_pad(game, 0, JOY_BUTTON_A)
 	_check(game.screen == MatchController.Screen.VERSUS, "A must confirm the fighters.")
+	_check(_shows_right_home_stage(game), "The match must use the right fighter's home stage.")
 	_pad_button(0, JOY_BUTTON_A, true)
 	game._process(0.01)
 	game._process(0.01)
@@ -158,6 +161,10 @@ func _check_gamepad_flow() -> void:
 	game._process(0.01)
 	for slot in range(2):
 		_check_pad_fighter(game, slot)
+	for device in range(2):
+		var before := game.backdrop.definition
+		_tap_pad(game, device, JOY_BUTTON_RIGHT_SHOULDER)
+		_check(game.backdrop.definition != before, "The right shoulder button must change the scene.")
 	game._finish_round(0)
 	_tap_pad(game, 0, JOY_BUTTON_A)
 	_check(game.round_finished, "A must not skip the round result.")
@@ -176,8 +183,16 @@ func _check_gamepad_flow() -> void:
 	game._process(0.01)
 	_tap_pad(game, 0, JOY_BUTTON_B)
 	_check(game.screen == MatchController.Screen.MATCH, "B must return to the match.")
+	_tap_pad(game, 0, JOY_BUTTON_BACK)
+	_tap_pad(game, 0, JOY_BUTTON_DPAD_LEFT)
+	_tap_pad(game, 1, JOY_BUTTON_DPAD_LEFT)
+	_tap_pad(game, 0, JOY_BUTTON_A)
+	_check(game.selected_roster_indices[1] == picks[0] and _shows_right_home_stage(game), "The scene must follow the right fighter when the sides swap.")
 	await process_frame
 	game.free()
+
+func _shows_right_home_stage(game: MatchController) -> bool:
+	return game.backdrop.definition == game._selected_profile(1).home_stage
 
 func _check_pad_fighter(game: MatchController, slot: int) -> void:
 	var fighter := game.fighters[slot]
