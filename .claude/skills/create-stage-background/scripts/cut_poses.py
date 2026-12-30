@@ -4,6 +4,7 @@
 The input is one image holding a grid of sheets. Each sheet becomes
 OUT/<name>_1.png, <name>_2.png ... numbered left to right. A sheet named
 "<name>:2" has two rows; the second row's numbers continue from the first.
+OUT_contact.png, beside the folder, shows every sprite on grey.
 
     cut_poses.py sheets.png OUT --grid 3x2 --names fan,map,golf,crowd:2 --cell 1920x1084
 """
@@ -12,7 +13,7 @@ import sys
 from pathlib import Path
 
 import numpy as np
-from PIL import Image, ImageFilter
+from PIL import Image, ImageDraw, ImageFilter
 
 GRID = 4  # sprites are found on a mask reduced by this factor
 
@@ -145,6 +146,19 @@ def row_bounds(pixels, rows):
     return list(zip(cuts, [*cuts[1:], height], strict=True))
 
 
+def contact_sheet(sprites):
+    """Show (name, image) pairs on grey, eight in a row, to look for holes and fringes."""
+    page = Image.new("RGB", (1800, 300 * -(-len(sprites) // 8)), (128, 128, 128))
+    draw = ImageDraw.Draw(page)
+    for index, (name, image) in enumerate(sprites):
+        x, y = index % 8 * 225 + 5, index // 8 * 300 + 5
+        shown = image.copy()
+        shown.thumbnail((215, 275))
+        page.paste(shown, (x, y), shown)
+        draw.text((x, y + 279), name, fill="white")
+    return page
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("image", type=Path)
@@ -158,7 +172,7 @@ def main():
     image = Image.open(args.image)
     step_x, step_y = image.width // columns, image.height // rows
     args.out.mkdir(parents=True, exist_ok=True)
-    empty = []
+    empty, cut = [], []
     for index, entry in enumerate(args.names.split(",")):
         name, _, count = entry.partition(":")
         x, y = (index % columns) * step_x + 4, (index // columns) * step_y + 4
@@ -167,9 +181,14 @@ def main():
         sprites = [s for top, bottom in bounds for s in split_row(pixels, background, top, bottom)]
         for number, sprite in enumerate(sprites, 1):
             sprite.save(args.out / f"{name}_{number}.png")
+            cut.append((f"{name}_{number}", sprite))
         print(f"{name}: {len(sprites)} sprites {[s.size for s in sprites]}")
         if not sprites:
             empty.append(name)
+    if cut:
+        contact = args.out.with_name(f"{args.out.name}_contact.png")
+        contact_sheet(cut).save(contact)
+        print(f"look at {contact}")
     if empty:
         sys.exit(f"cut_poses: no sprites found in: {', '.join(empty)}")
 

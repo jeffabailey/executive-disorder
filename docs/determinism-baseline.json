@@ -1,0 +1,243 @@
+{
+ "schema": 1,
+ "taken_at": "2026-12-30T19:33:49.000Z",
+ "skills_dir": ".claude/skills",
+ "args": {
+  "projects": [],
+  "projects_dir": "~/.claude/projects",
+  "days": 30,
+  "since": ""
+ },
+ "window_days": 30,
+ "scanned": {
+  "sessions": 142,
+  "transcripts": 1892,
+  "mentioning": 13
+ },
+ "skills": {
+  "create-stage-background": {
+   "static": {
+    "name": "create-stage-background",
+    "version": "1.0.3",
+    "description_tokens": 93,
+    "body_tokens": 1072,
+    "body_lines": 79,
+    "reference_files": 2,
+    "reference_tokens": 1879,
+    "scripts": [
+     "canva_code.py",
+     "canva_transfer.py",
+     "capture_stage.gd",
+     "compose_frames.py",
+     "cut_poses.py",
+     "write_stage.py"
+    ],
+    "unreferenced_scripts": [],
+    "recipe_blocks": [],
+    "data_step_hint_count": 0,
+    "data_step_hints": []
+   },
+   "usage": {
+    "runs": 2,
+    "sessions": 1,
+    "kinds": {
+     "slash": 2
+    },
+    "runs_per_30d": 2.0,
+    "per_run": {
+     "api_calls": 0.5,
+     "output_tokens": 2045.5,
+     "tool_result_tokens": 1955.0,
+     "processed_tokens": 179650.5,
+     "cost_eq_tokens": 29290.3,
+     "subagent_tokens": 0.0,
+     "subagent_cost_eq_tokens": 0.0,
+     "total_cost_eq_tokens": 29290.3,
+     "adhoc_bash_calls": 0.0
+    },
+    "total_cost_eq_tokens": 58581,
+    "subagents": 0,
+    "own_script_calls": 1,
+    "adhoc_bash_calls": 0,
+    "inline_code_calls": 0,
+    "failures": 0,
+    "reference_reads": 0,
+    "agent_calls": 0,
+    "top_adhoc": []
+   }
+  },
+  "create-fighter": {
+   "static": {
+    "name": "create-fighter",
+    "version": "1.0.2",
+    "description_tokens": 97,
+    "body_tokens": 1336,
+    "body_lines": 92,
+    "reference_files": 2,
+    "reference_tokens": 1593,
+    "scripts": [
+     "build_fighter.py",
+     "canva_transfer.py",
+     "capture_fighter.gd",
+     "cut_sheets.py",
+     "write_fighter.py"
+    ],
+    "unreferenced_scripts": [],
+    "recipe_blocks": [],
+    "data_step_hint_count": 1,
+    "data_step_hints": [
+     {
+      "line": 20,
+      "text": "- **Victory pose and entrance:** a famous gesture for each."
+     }
+    ]
+   },
+   "usage": {
+    "runs": 1,
+    "sessions": 1,
+    "kinds": {
+     "skill-tool": 1
+    },
+    "runs_per_30d": 1.0,
+    "per_run": {
+     "api_calls": 11.0,
+     "output_tokens": 6917.0,
+     "tool_result_tokens": 11220.5,
+     "processed_tokens": 2470580.0,
+     "cost_eq_tokens": 332871.4,
+     "subagent_tokens": 0.0,
+     "subagent_cost_eq_tokens": 0.0,
+     "total_cost_eq_tokens": 332871.4,
+     "adhoc_bash_calls": 5.0
+    },
+    "total_cost_eq_tokens": 332871,
+    "subagents": 0,
+    "own_script_calls": 0,
+    "adhoc_bash_calls": 5,
+    "inline_code_calls": 0,
+    "failures": 3,
+    "reference_reads": 0,
+    "agent_calls": 0,
+    "top_adhoc": [
+     {
+      "head": "git status -sb",
+      "calls": 1,
+      "runs": 1
+     },
+     {
+      "head": "sleep 40",
+      "calls": 1,
+      "runs": 1
+     },
+     {
+      "head": "sleep 590",
+      "calls": 1,
+      "runs": 1
+     },
+     {
+      "head": "mkdir -p",
+      "calls": 1,
+      "runs": 1
+     },
+     {
+      "head": "sed -i",
+      "calls": 1,
+      "runs": 1
+     }
+    ]
+   }
+  },
+  "create-fighter-with-stage": {
+   "static": {
+    "name": "create-fighter-with-stage",
+    "version": "1.0.0",
+    "description_tokens": 106,
+    "body_tokens": 803,
+    "body_lines": 48,
+    "reference_files": 0,
+    "reference_tokens": 0,
+    "scripts": [
+     "capture_match.gd"
+    ],
+    "unreferenced_scripts": [],
+    "recipe_blocks": [],
+    "data_step_hint_count": 1,
+    "data_step_hints": [
+     {
+      "line": 12,
+      "text": "Use a separate scratch folder for each, `stage/` and `fighter/`: both skills write `sheets.png`, `cut/`, and `"
+     }
+    ]
+   },
+   "usage": {
+    "runs": 2,
+    "sessions": 1,
+    "kinds": {
+     "skill-tool": 2
+    },
+    "runs_per_30d": 2.0,
+    "per_run": {
+     "api_calls": 13.0,
+     "output_tokens": 20849.5,
+     "tool_result_tokens": 53771.0,
+     "processed_tokens": 3448344.0,
+     "cost_eq_tokens": 584872.8,
+     "subagent_tokens": 0.0,
+     "subagent_cost_eq_tokens": 0.0,
+     "total_cost_eq_tokens": 584872.8,
+     "adhoc_bash_calls": 7.0
+    },
+    "total_cost_eq_tokens": 1169746,
+    "subagents": 0,
+    "own_script_calls": 2,
+    "adhoc_bash_calls": 14,
+    "inline_code_calls": 0,
+    "failures": 2,
+    "reference_reads": 0,
+    "agent_calls": 0,
+    "top_adhoc": [
+     {
+      "head": "cat",
+      "calls": 2,
+      "runs": 1
+     },
+     {
+      "head": "sed -i",
+      "calls": 2,
+      "runs": 1
+     },
+     {
+      "head": "python3",
+      "calls": 2,
+      "runs": 1
+     },
+     {
+      "head": "ls",
+      "calls": 1,
+      "runs": 1
+     },
+     {
+      "head": "grep -n",
+      "calls": 1,
+      "runs": 1
+     },
+     {
+      "head": "sleep 60",
+      "calls": 1,
+      "runs": 1
+     },
+     {
+      "head": "grep -rn",
+      "calls": 1,
+      "runs": 1
+     },
+     {
+      "head": "echo",
+      "calls": 1,
+      "runs": 1
+     }
+    ]
+   }
+  }
+ }
+}

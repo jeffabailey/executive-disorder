@@ -18,6 +18,7 @@ from PIL import Image, ImageDraw
 
 sys.dont_write_bytecode = True
 from cut_sheets import components  # noqa: E402
+from match_colour import median_shade, shift  # noqa: E402
 
 COLUMNS = 4
 CELL_W, CELL_H = 480, 420
@@ -69,6 +70,18 @@ def retouch(image, fix, key):
             pixels[part[:, 0], part[:, 1]] = 0
     result = Image.fromarray(pixels)
     return result.transpose(Image.Transpose.FLIP_LEFT_RIGHT) if fix.get("flip") else result
+
+
+def match_sheets(raw, span):
+    """Bring one colour of the action and extra sheets to its shade on the move sheet."""
+    shades = {sheet: median_shade([i for n, i in raw.items() if n.startswith(sheet)], span) for sheet in SHEETS}
+    absent = [sheet for sheet, shade in shades.items() if shade is None]
+    if absent:
+        sys.exit(f"build_fighter: match: no strong colour with hue {span[0]}-{span[1]} on: {', '.join(absent)}")
+    for name, image in raw.items():
+        sheet = name.split("_")[0]
+        if sheet != "move":
+            raw[name] = Image.fromarray(shift(image, span, shades[sheet], shades["move"]))
 
 
 def trim(image):
@@ -132,6 +145,8 @@ def main():
         sys.exit(f"build_fighter: unknown names in fixes or poses: {', '.join(unknown)}")
     args.out.mkdir(parents=True, exist_ok=True)
     raw = {name: Image.open(args.cut / f"{name}.png").convert("RGBA") for name in names}
+    if "match" in spec:
+        match_sheets(raw, spec["match"]["hue"])
     for sheet in SHEETS:
         rulers([(n, raw[n]) for n in names if n.startswith(sheet)]).save(args.out / f"cuts_{sheet}.png")
 

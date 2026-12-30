@@ -11,25 +11,18 @@ import json
 import sys
 from pathlib import Path
 
-CROWD_FRAMES = 8
-
-
-def check(label):
-    """Press Start 2P is one em wide per character, so the fit is arithmetic."""
-    _, _, width, height = label["box"]
-    longest = max(len(line) for line in label["lines"]) * label["size"]
-    tall = len(label["lines"]) * label["size"] * 1.4
-    if longest > width - 12 or tall > height - 8:
-        sys.exit(f"stage.json: {label['lines']} needs {longest + 12}x{round(tall + 8)}, box is {width}x{height}")
+sys.dont_write_bytecode = True
+from compose_frames import CROWD_FRAMES, fit_error, with_boxes  # noqa: E402
 
 
 def main():
     if len(sys.argv) != 4:
         sys.exit(__doc__)
     stage, pages, media = (json.loads(Path(p).read_text()) for p in sys.argv[1:])
-    signs, labels = stage["crowd"].get("signs", []), stage["gags"]["labels"]
-    for label in signs + labels:
-        check(label)
+    signs, labels = with_boxes(stage["crowd"].get("signs", [])), with_boxes(stage["gags"]["labels"])
+    problems = [error for error in map(fit_error, signs + labels) if error]
+    if problems:
+        sys.exit("stage.json: " + "; ".join(problems))
     gag_count = len(stage["gags"]["durations"])
     names = [f"crowd_{n + 1}" for n in range(CROWD_FRAMES)]
     names += [f"gag_{n + 1}" for n in range(gag_count)] + ["runner_1", "runner_2"]

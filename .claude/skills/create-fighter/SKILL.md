@@ -2,7 +2,7 @@
 name: create-fighter
 description: Creates a playable fighter for the Godot game Executive Disorder, with a Street Fighter II style caricature drawn in Canva (24 poses with matching facial expressions, plus a portrait), a signature move, and the resource files that put it on the roster. Use when the user wants a new fighter or character, or wants to redraw or add detail to an existing fighter's poses, face, or costume.
 metadata:
-  version: "1.0.2"
+  version: "1.1.0"
 ---
 
 # Create Fighter
@@ -42,7 +42,7 @@ Follow "Lay out and export" in `references/canva.md`, then:
 python3 "${CLAUDE_SKILL_DIR}/scripts/cut_sheets.py" sheets.png cut --grid 2x2 --cell 1920x1080 --names move:2,action:2,extra:2,ref
 ```
 
-**Done when** it reports 8, 8, 8, and 1 sprites.
+**Done when** it reports 8, 8, 8, and 1 sprites. Compare the costume's main colour between the sheets in `cut_contact.png`.
 
 ### 4. Build and retouch
 
@@ -59,6 +59,7 @@ Look at `out/preview.png` and `out/portrait.png` at full size, cell by cell. Dra
 | `fixes.<sprite>.flip` | Mirrors a figure drawn facing left |
 | `poses.<POSE>` | `anchor` (0 to 1 across the figure) sits on the red line; `lift` raises it off the floor |
 | `scale`, `sheet_scale.<sheet>` | Size of everything, or of one sheet drawn at a different size |
+| `match.hue` | `[low, high]`, from 0 to 1, of a costume colour that differs between sheets: *action* and *extra* get its shade on *move*. Khaki is `[0.09, 0.17]` |
 | `portrait` | `[left, top, size]` of a square on the reference figure |
 | `key` | `green` or `magenta`, the background colour used |
 
@@ -78,17 +79,15 @@ Add a `_check_fighter_art` call for the new fighter in `tests/content_catalog_sm
 
 ### 6. Verify in the game
 
-Run the import, smoke, and scene checks from the game's `AGENTS.md`. Then record the fighter going through its poses:
-
 ```bash
-godot --path . --script "${CLAUDE_SKILL_DIR}/scripts/capture_fighter.gd" --write-movie OUT/fighter.avi --fixed-fps 20 -- <fighter_id> <opponent_id>
+python3 "${CLAUDE_SKILL_DIR}/../create-fighter-with-stage/scripts/verify_game.py" <game checkout> OUT --fighter <fighter_id> --opponent <fighter_id>
 ```
 
-It stops by itself after 21 seconds. Convert it with `ffmpeg -i OUT/fighter.avi -c:v libx264 -pix_fmt yuv420p fighter.mp4`. **Done when** the checks exit 0 with no errors, you have looked at frames from the whole recording (walk, jump, block, kick, punch, special, both hits, tired, win, knockout, defeat), and the user has the video.
+It runs the game's checks and records the fighter going through its poses. **Done when** it exits 0, you have seen each pose in `OUT/fighter_frames.png` (walk, jump, block, kick, punch, special, both hits, tired, win, knockout, defeat), and the user has `OUT/fighter.mp4`.
 
 ### 7. Save the source in Canva
 
-Add `out/sheet.png` as a 1920x2520 page and `out/portrait.png` as a 320x320 page to the fighter's design, as described in `references/canva.md`. **Done when** the design is in the project's Canva folder with both pages.
+Put `out/sheet.png` and `out/portrait.png` on pages 2 and 3 of the fighter's design, as described in `references/canva.md`. **Done when** the design is in the project's Canva folder with both pages filled.
 
 ## Change an existing fighter
 

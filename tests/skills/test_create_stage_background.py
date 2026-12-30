@@ -71,6 +71,88 @@ def test_frames_have_stage_sizes_and_the_crowd_stops_at_the_rail(built):
     assert Image.open(built / "out/runner_1.png").size == tuple(stage["runner"]["strip"])
 
 
+def test_cut_makes_a_contact_sheet_outside_the_sprite_folder(built):
+    sheet = Image.open(built / "cut_contact.png")
+    assert sheet.width == 1800 and sheet.height == 5 * 300  # 36 sprites, 8 in a row
+    assert not (built / "cut/contact.png").exists()
+
+
+def test_preview_shows_every_moment(built, tmp_path):
+    Image.new("RGB", (1344, 720), "#4060a0").save(tmp_path / "plate.png")
+    made = run("compose_frames.py", EXAMPLE, built / "cut", tmp_path / "out", "--plate", tmp_path / "plate.png")
+    assert made.returncode == 0, made.stderr
+    assert Image.open(tmp_path / "out/preview.png").size == (2688, 4 * 510)
+
+
+def test_ruler_enlarges_the_railing_and_refuses_a_missing_plate(tmp_path):
+    Image.new("RGB", (1344, 720), "#4060a0").save(tmp_path / "plate.png")
+    assert run("plate_ruler.py", tmp_path / "plate.png", tmp_path / "rail.png").returncode == 0
+    assert Image.open(tmp_path / "rail.png").size == (1344, 480)
+    refused = run("plate_ruler.py", tmp_path / "none.png", tmp_path / "rail.png")
+    assert refused.returncode != 0 and "Traceback" not in refused.stderr
+
+
+def small_stage(tmp_path, labels, **changes):
+    """One 100x200 character with its feet on a thin wide line, at x 400."""
+    stage = json.loads(EXAMPLE.read_text())
+    stage["gags"] = {"feet_y": 572, "durations": [1.0, 1.0], "labels": labels,
+                     "actors": [{"name": "man", "sheet": "man", "scale": 1.0, "x": 400, "poses": [1, 1]}]}
+    stage["crowd"]["signs"] = []
+    stage.update(changes)
+    cut = tmp_path / "cut"
+    cut.mkdir()
+    man = Image.new("RGBA", (300, 203))
+    draw = ImageDraw.Draw(man)
+    draw.rectangle((100, 0, 199, 202), fill="#c02030")
+    draw.rectangle((0, 200, 299, 202), fill="#202020")
+    man.save(cut / "man_1.png")
+    for name, count in (("crowd", 16), ("golf", 4)):
+        for n in range(count):
+            Image.new("RGBA", (40, 40), "#c02030").save(cut / f"{name}_{n + 1}.png")
+    (tmp_path / "stage.json").write_text(json.dumps(stage))
+    return run("compose_frames.py", tmp_path / "stage.json", cut, tmp_path / "out")
+
+
+def label(text, at, frames=(1, 2)):
+    return {"frames": list(frames), "at": at, "lines": [text], "size": 14, "fill": "#ffffff", "ink": "#000000"}
+
+
+@pytest.mark.parametrize("clean", [
+    {"man": {"band": 0.9, "size": 9}}, {"man": {"band": 1.0, "size": 9}, "man_1": {"band": 0.9, "size": 9}}])
+def test_clean_removes_a_floor_line_and_keeps_the_feet(tmp_path, clean):
+    result = small_stage(tmp_path, [], clean=clean)
+    assert result.returncode == 0, result.stderr
+    left, top, right, bottom = Image.open(tmp_path / "out/gag_1.png").getchannel("A").getbbox()
+    assert right - left <= 104 and bottom - top >= 198
+
+
+def test_clean_refuses_a_sheet_that_no_part_of_the_stage_uses(tmp_path):
+    result = small_stage(tmp_path, [], clean={"mna": {"band": 0.9, "size": 9}})
+    assert result.returncode != 0 and "mna" in result.stderr
+
+
+def test_good_labels_give_no_warning_and_get_a_box_that_fits(tmp_path):
+    good = [label("HELLO", [400, 300]), label("LATER", [700, 300], [1]), label("LATER", [700, 300], [2])]
+    result = small_stage(tmp_path, good)
+    assert result.returncode == 0 and "check:" not in result.stdout, result.stdout
+    stage = json.loads((tmp_path / "stage.json").read_text())
+    code = run("canva_code.py", *canva_inputs(tmp_path, {**json.loads(EXAMPLE.read_text()), "gags": {
+        **stage["gags"], "durations": [1.0] * 8}}))
+    assert code.returncode == 0, code.stderr
+
+
+@pytest.mark.parametrize("labels, words", [
+    ([label("TOUCHES", [400, 360])], "touches man"),
+    ([label("ONE", [700, 300]), label("TWO", [710, 310])], "covers"),
+    ([label("LOW", [700, 610])], "outside"),
+    ([{**label("FAR TOO LONG", [0, 0]), "at": None, "box": [600, 300, 60, 40]}], "does not fit"),
+])
+def test_each_label_fault_is_reported_once(tmp_path, labels, words):
+    result = small_stage(tmp_path, labels)
+    found = [line for line in result.stdout.splitlines() if line.startswith("check:")]
+    assert result.returncode == 0 and len(found) == 1 and words in found[0], result.stdout + result.stderr
+
+
 def canva_inputs(tmp_path, stage):
     names = [f"crowd_{n}" for n in range(1, 9)] + [f"gag_{n}" for n in range(1, 9)] + ["runner_1", "runner_2"]
     (tmp_path / "stage.json").write_text(json.dumps(stage))

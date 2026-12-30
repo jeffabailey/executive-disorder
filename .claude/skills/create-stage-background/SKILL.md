@@ -2,7 +2,7 @@
 name: create-stage-background
 description: Creates an animated, looping, Street Fighter style stage background in Canva (backdrop, cheering crowd, joke characters with speech bubbles, a runner crossing) and wires it into the Godot game Executive Disorder as a playable stage. Use when the user wants a new stage, arena, or background for a fighter, or wants to change the jokes, crowd, or scenery of an existing one.
 metadata:
-  version: "1.0.3"
+  version: "1.1.0"
 ---
 
 # Create Stage Background
@@ -34,15 +34,22 @@ Follow "Build the two designs" in `references/canva.md`. **Done when** `plate.pn
 python3 "${CLAUDE_SKILL_DIR}/scripts/cut_poses.py" sheets.png cut --grid 3x2 --names fan,weather,eclipse,covfefe,golf,crowd:2
 ```
 
-`crowd:2` means two rows. **Done when** each character sheet reports 4 sprites and the crowd 16, and a contact sheet of the cuts on grey shows no holes, no green fringe, and no missing pieces.
+`crowd:2` means two rows. **Done when** each character sheet reports 4 sprites and the crowd 16, and `cut_contact.png` shows no holes, no green fringe, and no missing pieces. Note each sheet with a thin line or green patch under the feet, for `clean` in the next step.
 
 ### 4. Compose and look
 
-Measure the plate: `rail_y` is where the top of the railing hides the crowd, and `rail_steps` lists posts that stand higher or gates that sit lower as `[left, right, top]`. Fill in `stage.json`, then:
+Fill in `stage.json`, reading the railing from the rulers in `rail.png`, then compose:
 
 ```bash
+python3 "${CLAUDE_SKILL_DIR}/scripts/plate_ruler.py" plate.png rail.png
 python3 "${CLAUDE_SKILL_DIR}/scripts/compose_frames.py" stage.json cut out --plate plate.png
 ```
+
+| Field | Effect |
+|---|---|
+| `crowd.rail_y`, `crowd.rail_steps` | Where the top of the railing hides the crowd; posts that stand higher or gates that sit lower, as `[left, right, top]` |
+| `at` in a sign or label | `[centre x, top]`. The script sizes the box to the text; `box` sets it by hand |
+| `clean.<sheet>`, or `clean.<sheet>_<number>` for one sprite | Clears floor shadows: below `band` (0.95 is the lowest 5%), shapes thinner than `size` px (odd, 5 for the crowd, 9 to 15 for others) go. `"green": true` also clears green patches |
 
 Keep these screen limits (page pixels):
 
@@ -53,7 +60,7 @@ Keep these screen limits (page pixels):
 | Fighters | about 150 px tall, feet at y 594, starting near x 450 and 890 |
 | Joke characters | feet at y 572, 130-160 px tall, slightly smaller than the fighters |
 
-**Done when** `out/preview.png` shows every joke readable, no speech bubble over another, and the crowd standing behind the railing.
+Each `check:` line names a label that is off limits, too small for its text, over another, or touching a character. **Done when** no `check:` line is left that you did not intend, and `out/preview.png`, which has every moment, shows the jokes readable and the crowd standing behind the railing.
 
 ### 5. Put the frames in Canva
 
@@ -69,13 +76,11 @@ Set the fighter's `home_stage` in `content/fighters/<fighter>.tres`, and add the
 
 ### 7. Verify in the game
 
-Run the import, smoke, and scene checks from the game's `AGENTS.md`. Then record the stage:
-
 ```bash
-godot --path . --script "${CLAUDE_SKILL_DIR}/scripts/capture_stage.gd" --write-movie OUT/stage.avi --fixed-fps 20 -- <stage_id>
+python3 "${CLAUDE_SKILL_DIR}/../create-fighter-with-stage/scripts/verify_game.py" <game checkout> OUT --stage <stage_id>
 ```
 
-It runs at real speed and stops by itself after one full loop of the jokes, usually 15 to 20 seconds. Convert it with `ffmpeg -i OUT/stage.avi -c:v libx264 -pix_fmt yuv420p stage.mp4`. **Done when** the checks exit 0 with no errors, you have looked at frames from the whole recording and seen every joke, and the user has the video.
+It runs the game's checks and records one full loop of the jokes. **Done when** it exits 0, you have seen every joke in `OUT/stage_frames.png`, and the user has `OUT/stage.mp4`.
 
 ## Change an existing stage
 

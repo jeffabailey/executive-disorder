@@ -2,7 +2,7 @@
 name: create-fighter-with-stage
 description: Creates a new fighter together with its own home stage for the Godot game Executive Disorder, from one idea to a tested match, by running create-stage-background and create-fighter as one job. Use when the user wants a new fighter or character and also a new stage, arena, or background for them, or asks for a "complete" or "full" fighter. For only a fighter use create-fighter; for only a stage use create-stage-background.
 metadata:
-  version: "1.0.0"
+  version: "1.1.0"
 ---
 
 # Create Fighter With Stage
@@ -37,18 +37,18 @@ Follow `create-stage-background` from "Export the plate and sheets" through "Wir
 
 ## 4. Finish the fighter
 
-Follow `create-fighter` from "Export and cut" to its end, with `"home_stage": "<stage_id>"` in `fighter.json`. The stage must be in the game first: the fighter's file points to it. In `tests/content_catalog_smoke.gd`, also check that the fighter's `home_stage` has the new `stage_id`. **Done when** that skill's last step is done.
+Follow `create-fighter` from "Export and cut" through "Put it in the game", then its last step, with `"home_stage": "<stage_id>"` in `fighter.json`. The stage must be in the game first: the fighter's file points to it. In `tests/content_catalog_smoke.gd`, also check that the fighter's `home_stage` has the new `stage_id`. **Done when** that skill's last step is done.
 
 ## 5. Verify the pair
 
-Run the import, smoke, and scene checks from the game's `AGENTS.md`. Then record a match on the new stage:
+One run replaces the verify steps of both skills:
 
 ```bash
-godot --path . --script "${CLAUDE_SKILL_DIR}/scripts/capture_match.gd" --write-movie OUT/match.avi --fixed-fps 20 -- <fighter_id>
+python3 "${CLAUDE_SKILL_DIR}/scripts/verify_game.py" <game checkout> OUT --match <fighter_id> --fighter <fighter_id> --opponent <another fighter_id>
 ```
 
-It picks the fighter as the opponent on the real select screen, stops with an error if the match opens on another stage, and records one full loop of the jokes at real speed, usually 20 to 30 seconds. It replaces the `capture_stage.gd` recording. Convert it with `ffmpeg -i OUT/match.avi -c:v libx264 -pix_fmt yuv420p match.mp4`.
+It runs the game's checks, and records the poses and a match against the new fighter. The match recording fails if it opens on another stage.
 
-**Done when** the checks and the recording exit 0 with no errors, you have looked at frames from the whole recording and seen every joke, the fighter is easy to see against the stage, and the user has this video and the one of the poses.
+**Done when** it exits 0, you have seen every joke in `OUT/match_frames.png` and each pose named in `create-fighter` in `OUT/fighter_frames.png`, the fighter is easy to see against the stage, and the user has both videos.
 
 Report the brief, the Canva design links, the new files, the checks you ran, and any fault or dropped joke.

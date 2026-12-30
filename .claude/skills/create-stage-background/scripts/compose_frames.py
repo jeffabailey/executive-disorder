@@ -4,24 +4,50 @@
     compose_frames.py stage.json CUT_DIR OUT_DIR [--plate plate.png]
 
 Writes OUT_DIR/crowd_N.png, gag_N.png and runner_N.png (transparent). With
---plate it also writes OUT_DIR/preview.png, a contact sheet of four moments
-that includes stand-ins for the Canva text.
+--plate it also writes OUT_DIR/preview.png, a contact sheet of every joke moment
+that includes stand-ins for the Canva text. A "check:" line names a label that is
+outside the safe area, does not fit its box, covers another label, or touches a
+character.
 """
 import argparse
 import json
 import math
 import random
+import sys
 from pathlib import Path
 
 import numpy as np
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFilter
 
 CROWD_FRAMES = 8
+SAFE = (40, 122, 1304, 632)  # clear of the side bleed, the score display and the lower panel
 
 
-def load(cut, sheet, number, scale):
+def clean_feet(image, band, size, green=False):
+    """Clear drawn floor shadows below band (a fraction of the height).
+
+    Shapes thinner than size pixels go; with green, so do green patches.
+    """
+    pixels = np.asarray(image.convert("RGBA")).copy()
+    top = int(image.height * band)
+    if green:
+        r, g, b = (pixels[top:, :, i].astype(int) for i in range(3))
+        pixels[top:][(g > r + 15) & (g > b + 15)] = 0
+    mask = Image.fromarray(np.where(pixels[..., 3] > 110, 255, 0).astype("uint8"))
+    solid = np.asarray(mask.filter(ImageFilter.MinFilter(size)).filter(ImageFilter.MaxFilter(size + 2))) > 0
+    pixels[top:][~solid[top:]] = 0
+    image = Image.fromarray(pixels)
+    return image.crop(image.getchannel("A").getbbox())
+
+
+def load(cut, sheet, number, scale, clean):
     """Shrink one sprite and give it a hard edge, like real sprite art."""
-    image = Image.open(cut / f"{sheet}_{number}.png").convert("RGBa")
+    name = f"{sheet}_{number}"
+    image = Image.open(cut / f"{name}.png")
+    rule = clean.get(name, clean.get(sheet))  # one sprite's own rule wins
+    if rule:
+        image = clean_feet(image, **rule)
+    image = image.convert("RGBa")
     size = (max(1, round(image.width * scale)), max(1, round(image.height * scale)))
     pixels = np.asarray(image.resize(size, Image.Resampling.BOX).convert("RGBA")).copy()
     pixels[..., 3] = np.where(pixels[..., 3] > 110, 255, 0)
@@ -57,10 +83,10 @@ def us_flag(frame):
     return Image.fromarray(pixels).resize((96, 60), Image.Resampling.NEAREST)
 
 
-def crowd_frames(spec, cut, size):
+def crowd_frames(spec, cut, size, clean):
     people, scale, rail = spec["people"], spec["scale"], spec["rail_y"]
-    calm = [load(cut, spec["sheet"], n + 1, scale) for n in range(people)]
-    loud = [load(cut, spec["sheet"], n + 1 + people, scale) for n in range(people)]
+    calm = [load(cut, spec["sheet"], n + 1, scale, clean) for n in range(people)]
+    loud = [load(cut, spec["sheet"], n + 1 + people, scale, clean) for n in range(people)]
     rng = random.Random(spec.get("seed", 1))
     count = size[0] // spec["spacing"] + 1
     order = []
@@ -101,29 +127,88 @@ def crowd_frames(spec, cut, size):
         yield canvas
 
 
-def gag_frames(spec, cut, size):
+def gag_frames(spec, cut, size, clean):
+    """Yield each moment as {character name: its own canvas}, back to front."""
     total = len(spec["durations"])
     for actor in spec["actors"]:
         if len(actor["poses"]) != total:
             raise SystemExit(f"stage.json: {actor['name']}: needs {total} poses, one per duration")
     for frame in range(total):
-        canvas = Image.new("RGBA", size)
+        layers = {}
         for actor in spec["actors"]:
+            canvas = layers.setdefault(actor["name"], Image.new("RGBA", size))
             pose = actor["poses"][frame]
             dx, dy = actor.get("nudge", {}).get(str(frame + 1), [0, 0])
             anchor = "centre" if pose in actor.get("centre_poses", []) else "feet"
-            sprite = load(cut, actor["sheet"], pose, actor["scale"])
+            sprite = load(cut, actor["sheet"], pose, actor["scale"], clean)
             place(canvas, sprite, actor["x"] + dx, spec["feet_y"] + dy, anchor, actor.get("flip", False))
-        yield canvas
+        yield layers
 
 
-def runner_frames(spec, cut):
+def runner_frames(spec, cut, clean):
     for frame in range(2):
         canvas = Image.new("RGBA", tuple(spec["strip"]))
         for actor in spec["actors"]:
-            sprite = load(cut, actor["sheet"], actor["poses"][frame], actor["scale"])
+            sprite = load(cut, actor["sheet"], actor["poses"][frame], actor["scale"], clean)
             place(canvas, sprite, actor["x"], spec["feet_y"] - frame * actor.get("bounce", 0), actor.get("anchor", "centre"))
         yield canvas
+
+
+def stack(layers, size):
+    canvas = Image.new("RGBA", size)
+    for layer in layers:
+        canvas.alpha_composite(layer)
+    return canvas
+
+
+def text_size(label):
+    """Press Start 2P is one em wide per character, so the fit is arithmetic."""
+    size = label["size"]
+    return max(map(len, label["lines"])) * size + 12, round(len(label["lines"]) * size * 1.4) + 8
+
+
+def with_boxes(labels):
+    """Give each label that has "at" ([centre x, top]) a box that fits its text."""
+    boxed = []
+    for label in labels:
+        if label.get("at"):
+            width, height = text_size(label)
+            x = max(SAFE[0] + 2, min(SAFE[2] - 2 - width, label["at"][0] - width // 2))
+            label = {**label, "box": [x, label["at"][1], width, height + 8]}
+        boxed.append(label)
+    return boxed
+
+
+def fit_error(label):
+    needed, box = text_size(label), label["box"]
+    if needed[0] > box[2] or needed[1] > box[3]:
+        return f"{label['lines']} does not fit: it needs {needed[0]}x{needed[1]}, its box is {box[2]}x{box[3]}"
+    return None
+
+
+def label_faults(signs, labels, moments):
+    """Return one line per fault, with the moments that show it."""
+    faults = {}
+    for number, layers in enumerate(moments, 1):
+        shown = [item for item in signs + labels if number in item.get("frames", [number])]
+        for index, label in enumerate(shown):
+            x, y, w, h = label["box"]
+            name, found = " ".join(label["lines"]), []
+            if x < SAFE[0] or y < SAFE[1] or x + w > SAFE[2] or y + h > SAFE[3]:
+                found.append(f"{name!r} is outside the safe area")
+            if fit_error(label):
+                found.append(fit_error(label))
+            for other in shown[:index]:
+                left, top, wide, high = other["box"]
+                if x < left + wide and left < x + w and y < top + high and top < y + h:
+                    found.append(f"{name!r} covers {' '.join(other['lines'])!r}")
+            found += [
+                f"{name!r} touches {actor}" for actor, layer in layers.items()
+                if layer.getchannel("A").crop((x, y, x + w, y + h)).getbbox()
+            ]
+            for fault in found:
+                faults.setdefault(fault, []).append(number)
+    return [f"{fault} (moment {', '.join(map(str, numbers))})" for fault, numbers in faults.items()]
 
 
 def draw_labels(canvas, labels, frame):
@@ -147,29 +232,39 @@ def main():
     args = parser.parse_args()
     stage = json.loads(args.stage.read_text())
     size = tuple(stage["size"])
+    clean, actors = stage.get("clean", {}), stage["gags"]["actors"] + stage["runner"]["actors"]
+    sheets = {stage["crowd"]["sheet"], *(actor["sheet"] for actor in actors)}
+    unknown = {name for name in clean if name not in sheets and name.rpartition("_")[0] not in sheets}
+    if unknown:
+        sys.exit(f"stage.json: clean names sheets that nothing uses: {', '.join(sorted(unknown))}")
+    signs, labels = with_boxes(stage["crowd"].get("signs", [])), with_boxes(stage["gags"]["labels"])
     args.out.mkdir(parents=True, exist_ok=True)
+    moments = list(gag_frames(stage["gags"], args.cut, size, clean))
     frames = {
-        "crowd": list(crowd_frames(stage["crowd"], args.cut, size)),
-        "gag": list(gag_frames(stage["gags"], args.cut, size)),
-        "runner": list(runner_frames(stage["runner"], args.cut)),
+        "crowd": list(crowd_frames(stage["crowd"], args.cut, size, clean)),
+        "gag": [stack(layers.values(), size) for layers in moments],
+        "runner": list(runner_frames(stage["runner"], args.cut, clean)),
     }
     for name, images in frames.items():
         for number, image in enumerate(images, 1):
             image.save(args.out / f"{name}_{number}.png")
         print(f"{name}: {len(images)} frames {images[0].size}")
+    for fault in label_faults(signs, labels, moments):
+        print(f"check: {fault}")
     if args.plate:
         plate = Image.open(args.plate).convert("RGBA").resize(size)
-        sheet = Image.new("RGB", (size[0] * 2, size[1] * 2))
-        total = len(frames["gag"])
-        for i, frame in enumerate((1, total // 3 + 1, total * 2 // 3 + 1, total)):
+        total = len(moments)
+        top, bottom = SAFE[1], SAFE[3]
+        sheet = Image.new("RGB", (size[0] * 2, (bottom - top) * -(-total // 2)))
+        for i in range(total):
             shot = plate.copy()
-            shot.alpha_composite(frames["crowd"][frame % CROWD_FRAMES])
-            shot.alpha_composite(frames["gag"][frame - 1])
-            strip = frames["runner"][i % 2]
-            shot.alpha_composite(strip.crop((0, 0, size[0], strip.height)), (0, stage["runner"]["top"]))
-            draw_labels(shot, stage["crowd"].get("signs", []), frame)
-            draw_labels(shot, stage["gags"]["labels"], frame)
-            sheet.paste(shot.convert("RGB"), (i % 2 * size[0], i // 2 * size[1]))
+            shot.alpha_composite(frames["crowd"][i % CROWD_FRAMES])
+            shot.alpha_composite(frames["gag"][i])
+            if i in (total // 4, total * 3 // 4):
+                strip = frames["runner"][i // (total // 2 or 1) % 2]
+                shot.alpha_composite(strip.crop((150, 0, 150 + size[0], strip.height)), (0, stage["runner"]["top"]))
+            draw_labels(shot, signs + labels, i + 1)
+            sheet.paste(shot.convert("RGB").crop((0, top, size[0], bottom)), (i % 2 * size[0], i // 2 * (bottom - top)))
         sheet.save(args.out / "preview.png")
 
 

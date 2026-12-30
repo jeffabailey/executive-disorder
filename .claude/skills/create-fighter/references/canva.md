@@ -43,9 +43,9 @@ The game draws the projectile and the effects, so ask for the body only.
 
 Give each fighter its own design. `create-design` spends AI credits and can fail with `quota_exceeded`; copying does not, so start from "Executive Disorder - Fighter sprites (source)" in the project folder.
 
-1. `copy-design` with page 1 only (1920x1080). Open a transaction with `read-design`, remove the old elements, set the background to the key colour, and rename the design with `update_title`.
+1. `copy-design` with page 1 only (1920x1080). Open a transaction with `read-design`, remove the old elements, set the background to the key colour, rename the design with `update_title`, and `add_page` two empty pages for the finished art, 1920x2520 and 320x320.
 2. Place the images: *move* at left 0, top 0; *action* at 960, 0; *extra* at 0, 540, each 960x540; the reference at 1170, 540, 540x540. Commit in a separate call.
-3. Export that page as PNG at 3840x2160 with `lossless` and `export_quality: "pro"`, and download it as `sheets.png`.
+3. Export page 1 only as PNG at 3840x2160 with `lossless` and `export_quality: "pro"`, and download it as `sheets.png`.
 4. Move the design to the project folder with `move-item-to-folder`.
 
 ## Move files
@@ -53,4 +53,4 @@ Give each fighter its own design. `create-design` spends AI credits and can fail
 `scripts/canva_transfer.py` reads Canva's long signed URLs from this session's transcript (`TRANSCRIPT`, the `.jsonl` under `~/.claude/projects/`), so do not retype them.
 
 - **Export:** after `export-design`, run `canva_transfer.py download TRANSCRIPT DESIGN_ID . sheets`.
-- **Upload the finished art:** call `create-upload-url` once per file, all in one turn. Then `canva_transfer.py upload TRANSCRIPT out/sheet.png out/portrait.png` prints the media ids. `add_page` one page for each at its own size, commit, read the new page ids, then `add_image`, and commit again.
+- **Upload the finished art:** call `create-upload-url` once per file, all in one turn. Then `canva_transfer.py upload TRANSCRIPT out/sheet.png out/portrait.png` prints the media ids. Open one transaction with `read-design` and `fields: ["page_metadata"]`, which also gives the page ids. `add_image` on pages 2 and 3 in one edit, then commit.

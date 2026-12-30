@@ -100,6 +100,24 @@ def test_erase_and_flip_change_only_the_named_sprite(cut, built, tmp_path):
     assert cell(after, "KICK_1").getchannel("A").getbbox()[1] > cell(before, "KICK_1").getchannel("A").getbbox()[1]
 
 
+def test_match_moves_one_colour_to_the_move_sheet_and_leaves_the_rest(cut, tmp_path):
+    drawn = tmp_path / "cut"
+    drawn.mkdir()
+    for path in cut.glob("*.png"):
+        image = Image.new("RGBA", (100, 200), "#2030c0")
+        image.paste("#b08020" if path.stem.startswith("move") else "#8c7a20", (0, 0, 100, 150))
+        image.save(drawn / path.name)
+    result = run("build_fighter.py", spec(tmp_path, match={"hue": [0.09, 0.17]}), drawn, tmp_path / "out")
+    assert result.returncode == 0, result.stderr
+    kick = cell(Image.open(tmp_path / "out/sheet.png"), "KICK_1")
+    left, top, right, bottom = kick.getchannel("A").getbbox()
+    cloth, boots = kick.getpixel(((left + right) // 2, top + 40)), kick.getpixel(((left + right) // 2, bottom - 20))
+    assert all(abs(a - b) <= 2 for a, b in zip(cloth, (0xB0, 0x80, 0x20, 255), strict=True))
+    assert all(abs(a - b) <= 2 for a, b in zip(boots, (0x20, 0x30, 0xC0, 255), strict=True))
+    none = run("build_fighter.py", spec(tmp_path, match={"hue": [0.4, 0.45]}), drawn, tmp_path / "none")
+    assert none.returncode != 0 and "match" in none.stderr and "Traceback" not in none.stderr
+
+
 def test_build_refuses_a_pose_outside_its_cell_and_unknown_or_missing_sprites(cut, tmp_path):
     outside = run("build_fighter.py", spec(tmp_path, poses={"PUNCH_2": {"anchor": 3}}), cut, tmp_path / "a")
     assert outside.returncode != 0 and "PUNCH_2" in outside.stderr and not (tmp_path / "a/sheet.png").exists()
