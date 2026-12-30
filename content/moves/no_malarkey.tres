@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="SpecialMoveDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/data/special_move_definition.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+move_id = &"no_malarkey"
+display_name = "NO MALARKEY!"
+input_hint = "G"
+attack_kind = "projectile"
+damage = 18
+speed = 600.0
+cooldown = 1.05
+effect_color = Color(0.624, 0.831, 1.000, 1)
