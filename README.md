@@ -59,10 +59,11 @@ The game starts with fighter IDs `obama` and `trump`. Keep these IDs if you want
 
 ### Claude Code skills
 
-Two project skills in `.claude/skills/` do this work with Canva art. Claude Code finds them when you open this folder.
+Three project skills in `.claude/skills/` do this work with Canva art. Claude Code finds them when you open this folder.
 
 - `/create-fighter` draws a fighter's 24 poses and portrait and adds the fighter to the roster.
 - `/create-stage-background` draws an animated stage and adds it to the stage list.
+- `/create-fighter-with-stage` does both as one job, for a new fighter with its own home stage.
 
 Their scripts need Python 3.10 or later with `numpy` and `Pillow`.
 

@@ -2,7 +2,7 @@
 name: create-stage-background
 description: Creates an animated, looping, Street Fighter style stage background in Canva (backdrop, cheering crowd, joke characters with speech bubbles, a runner crossing) and wires it into the Godot game Executive Disorder as a playable stage. Use when the user wants a new stage, arena, or background for a fighter, or wants to change the jokes, crowd, or scenery of an existing one.
 metadata:
-  version: "1.0.1"
+  version: "1.0.2"
 ---
 
 # Create Stage Background
@@ -72,10 +72,10 @@ Set the fighter's `home_stage` in `content/fighters/<fighter>.tres`, and add the
 Run the import, smoke, and scene checks from the game's `AGENTS.md`. Then record the stage:
 
 ```bash
-godot --path . --script "${CLAUDE_SKILL_DIR}/scripts/capture_stage.gd" --write-movie OUT/stage.avi --fixed-fps 20 --quit-after 330 -- <stage_id>
+godot --path . --script "${CLAUDE_SKILL_DIR}/scripts/capture_stage.gd" --write-movie OUT/stage.avi --fixed-fps 20 -- <stage_id>
 ```
 
-Convert it with `ffmpeg -i OUT/stage.avi -c:v libx264 -pix_fmt yuv420p stage.mp4`. **Done when** the checks exit 0 with no errors, you have looked at frames from the whole recording and seen every joke, and the user has the video.
+It runs at real speed and stops by itself after one full loop of the jokes, usually 15 to 20 seconds. Convert it with `ffmpeg -i OUT/stage.avi -c:v libx264 -pix_fmt yuv420p stage.mp4`. **Done when** the checks exit 0 with no errors, you have looked at frames from the whole recording and seen every joke, and the user has the video.
 
 ## Change an existing stage
 
