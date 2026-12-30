@@ -242,7 +242,7 @@ func _edge_action(action: String, slot: String) -> bool:
 	return down and not was_down
 
 func _read_cpu_opponent() -> Dictionary:
-	if fighters.size() < 2:
+	if fighters.size() < 2 or fighters[1].intro_time > 0.0:
 		return {"direction": 0.0, "jump": false, "duck": false, "attack": false, "special": false}
 	var cpu := fighters[1]
 	var target := fighters[0]
@@ -339,6 +339,7 @@ func _finish_round(winner_index: int) -> void:
 		return
 	var winner := fighters[winner_index]
 	winner.celebrating = true
+	fighters[1 - winner_index].defeated = true
 	round_wins[winner_index] += 1
 	if round_wins[winner_index] >= 2:
 		match_over = true

@@ -38,6 +38,7 @@ func setup(first: FighterDefinition, second: FighterDefinition) -> void:
 		add_child(duelist)
 		duelist.scale = Vector2.ONE * FIGHTER_SCALE
 		duelist.setup(first if index == 0 else second, index + 1, Vector2.ZERO, 1.0 if index == 0 else -1.0)
+		duelist.intro_time = 0.0
 		_duelists.append(duelist)
 	restart()
 

@@ -10,6 +10,7 @@ signal knocked_out(fighter: ExecutiveFighter)
 enum Pose {
 	IDLE_1, IDLE_2, WALK_1, WALK_2, WALK_3, JUMP, CROUCH, BLOCK,
 	KICK_1, KICK_2, SPECIAL_1, SPECIAL_2, HURT, KNOCKED_OUT, WIN_1, WIN_2,
+	PUNCH_1, PUNCH_2, GUT_HIT, FALLING, TIRED_1, TIRED_2, INTRO, DEFEATED,
 }
 
 const SHEET_COLUMNS := 4
@@ -18,6 +19,10 @@ const CELL_FEET := Vector2(215, 412)
 const SPRITE_SCALE := 0.5
 const WALK_CYCLE: Array[Pose] = [Pose.WALK_1, Pose.WALK_2, Pose.WALK_3, Pose.WALK_2]
 const WIN_POSE_SECONDS := 0.9
+const FALL_SECONDS := 0.3
+const INTRO_SECONDS := 1.3
+const HEAVY_HIT_DAMAGE := 12
+const TIRED_HEALTH := 0.3
 
 var definition: FighterDefinition
 var player_number := 1
@@ -38,6 +43,12 @@ var flash_time := 0.0
 var gait_phase := 0.0
 var celebrating := false
 var celebration_time := 0.0
+var defeated := false
+var intro_time := 0.0
+var _down_time := 0.0
+var _punching := false
+var _strikes := 0
+var _hurt_pose := Pose.HURT
 var _special_sound: AudioStreamPlayer
 var _projectiles: Array[Dictionary] = []
 var _effects: Array[Dictionary] = []
@@ -53,6 +64,7 @@ func setup(profile: FighterDefinition, player_id: int, start: Vector2, opponent_
 	position = start
 	facing = opponent_facing
 	health = profile.max_health
+	intro_time = INTRO_SECONDS
 	_special_sound = AudioStreamPlayer.new()
 	add_child(_special_sound)
 	if profile.special_move != null and profile.special_move.sound != null:
@@ -67,6 +79,9 @@ func step(delta: float, direction: float, jump: bool, duck: bool, attack: bool, 
 	special_cooldown = maxf(0.0, special_cooldown - delta)
 	hurt_time = maxf(0.0, hurt_time - delta)
 	flash_time = maxf(0.0, flash_time - delta)
+	intro_time = maxf(0.0, intro_time - delta)
+	if direction != 0.0 or jump or duck or attack or special:
+		intro_time = 0.0
 	crouching = duck and grounded and attack_time <= 0.0 and hurt_time <= 0.0
 	blocking = crouching and direction * facing < -0.1
 	is_walking = direction != 0.0 and grounded and attack_time <= 0.0 and hurt_time <= 0.0 and not blocking
@@ -100,21 +115,28 @@ func rest(delta: float) -> void:
 	flash_time = maxf(0.0, flash_time - delta)
 	if celebrating:
 		celebration_time += delta
+	if health <= 0:
+		_down_time += delta
 	_fall(delta)
 	_update_projectiles(delta, null)
 	queue_redraw()
 
 func current_pose() -> Pose:
-	if hurt_time > 0.0:
-		return Pose.HURT
 	if health <= 0:
-		return Pose.KNOCKED_OUT
+		return Pose.FALLING if _down_time < FALL_SECONDS else Pose.KNOCKED_OUT
+	if hurt_time > 0.0:
+		return _hurt_pose
+	if defeated and grounded:
+		return Pose.DEFEATED
 	if celebrating and grounded:
 		return Pose.WIN_1 if celebration_time < WIN_POSE_SECONDS else Pose.WIN_2
 	if special_time > 0.0:
 		return Pose.SPECIAL_1 if special_time > 0.34 else Pose.SPECIAL_2
 	if attack_time > 0.0:
-		return Pose.KICK_2 if attack_time > 0.06 and attack_time < 0.28 else Pose.KICK_1
+		var extended := attack_time > 0.06 and attack_time < 0.28
+		if _punching:
+			return Pose.PUNCH_2 if extended else Pose.PUNCH_1
+		return Pose.KICK_2 if extended else Pose.KICK_1
 	if not grounded:
 		return Pose.JUMP
 	if blocking:
@@ -123,7 +145,12 @@ func current_pose() -> Pose:
 		return Pose.CROUCH
 	if is_walking:
 		return WALK_CYCLE[int(gait_phase / 1.6) % WALK_CYCLE.size()]
-	return Pose.IDLE_1 if (Time.get_ticks_msec() + player_number * 170) % 760 < 380 else Pose.IDLE_2
+	if intro_time > 0.0:
+		return Pose.INTRO
+	var breathing_in := (Time.get_ticks_msec() + player_number * 170) % 760 < 380
+	if health <= definition.max_health * TIRED_HEALTH:
+		return Pose.TIRED_1 if breathing_in else Pose.TIRED_2
+	return Pose.IDLE_1 if breathing_in else Pose.IDLE_2
 
 func _fall(delta: float) -> void:
 	if grounded:
@@ -142,12 +169,20 @@ func take_damage(amount: int, knockback: float, is_blocked: bool = false) -> voi
 	health = maxi(0, health - applied_damage)
 	hurt_time = 0.07 if is_blocked else 0.24
 	flash_time = 0.05 if is_blocked else 0.16
+	intro_time = 0.0
+	if is_blocked:
+		_hurt_pose = Pose.BLOCK
+	else:
+		_hurt_pose = Pose.HURT if amount >= HEAVY_HIT_DAMAGE else Pose.GUT_HIT
 	position.x = clampf(position.x + knockback * (0.18 if is_blocked else 1.0), 60.0, 1220.0)
 	health_changed.emit(self)
 	if health == 0:
 		knocked_out.emit(self)
 
 func _start_attack(opponent: ExecutiveFighter) -> void:
+	# Strikes alternate, kick first, so a combination looks varied.
+	_punching = _strikes % 2 == 1
+	_strikes += 1
 	attack_time = 0.32
 	attack_cooldown = 0.42
 	if opponent != null and absf(opponent.global_position.x - global_position.x) < 116.0 and absf(opponent.global_position.y - global_position.y) < 86.0:
