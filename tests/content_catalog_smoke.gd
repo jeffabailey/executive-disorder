@@ -184,8 +184,9 @@ func _check_gamepad_flow() -> void:
 	_tap_pad(game, 0, JOY_BUTTON_B)
 	_check(game.screen == MatchController.Screen.MATCH, "B must return to the match.")
 	_tap_pad(game, 0, JOY_BUTTON_BACK)
-	_tap_pad(game, 0, JOY_BUTTON_DPAD_LEFT)
-	_tap_pad(game, 1, JOY_BUTTON_DPAD_LEFT)
+	for slot in range(2):
+		for tap in range(posmod(picks[slot] - picks[1 - slot], game.roster.size())):
+			_tap_pad(game, slot, JOY_BUTTON_DPAD_LEFT)
 	_tap_pad(game, 0, JOY_BUTTON_A)
 	_check(game.selected_roster_indices[1] == picks[0] and _shows_right_home_stage(game), "The scene must follow the right fighter when the sides swap.")
 	await process_frame
