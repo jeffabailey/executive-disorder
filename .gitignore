@@ -3,3 +3,9 @@
 export.cfg
 export_presets.cfg
 
+__pycache__/
+.pytest_cache/
+# Share the project skills; keep other local Claude files out.
+!.claude/
+.claude/*
+!.claude/skills/

@@ -1,0 +1,40 @@
+{
+  "fighter": {
+    "fighter_id": "trump",
+    "display_name": "TRUMP",
+    "title": "THE DEALMAKER",
+    "suit_color": "#0f1a33",
+    "accent_color": "#f23629",
+    "skin_color": "#e69c63",
+    "hair_style": "swept",
+    "hair_color": "#e6b94d",
+    "tie_color": "#c73337",
+    "body_width_scale": 1.04,
+    "portrait_tag": "T",
+    "walk_speed": 235.0,
+    "jump_velocity": 510.0,
+    "basic_damage": 9,
+    "home_stage": "mar_a_lago"
+  },
+  "move": {
+    "move_id": "maga_attack",
+    "display_name": "MAGA ATTACK!",
+    "attack_kind": "projectile",
+    "damage": 19,
+    "speed": 560.0,
+    "cooldown": 1.05,
+    "effect_color": "#ff5233"
+  },
+  "key": "green",
+  "scale": 0.804,
+  "portrait": [192, -16, 430],
+  "poses": {
+    "PUNCH_2": {"anchor": 0.407}
+  },
+  "fixes": {
+    "action_1": {"paint": [{"area": [[168, 118], [190, 100], [203, 108], [203, 150], [188, 160], [181, 148], [165, 135]], "from": [30, 190]}]},
+    "action_2": {"erase": [[[44, 238], [77, 238], [77, 272], [44, 272]]]},
+    "action_5": {"paint": [{"area": [[122, 192], [143, 192], [143, 227], [122, 227]], "from": [60, 165]}]},
+    "extra_4": {"erase": [[[150, 0], [233, 0], [237, 50], [228, 75], [205, 85], [150, 95]]]}
+  }
+}

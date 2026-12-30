@@ -1,0 +1,60 @@
+{
+  "stage_id": "mar_a_lago",
+  "display_name": "MAR-A-LAGO",
+  "subtitle": "RALLY AT THE WINTER WHITE HOUSE",
+  "skyline_style": "capitol",
+  "colors": {
+    "sky_top": "#1f7f93",
+    "sky_bottom": "#f2a052",
+    "far_color": "#b9606a",
+    "ground_color": "#d79a72",
+    "accent_color": "#d8283a"
+  },
+  "size": [1344, 720],
+  "crowd": {
+    "sheet": "crowd", "people": 8, "scale": 0.29, "spacing": 51,
+    "rail_y": 445, "sink": 52, "seed": 8, "tint": [0.9, 0.78, 0.8],
+    "rail_steps": [[70, 117, 430], [242, 286, 430], [412, 455, 430], [580, 622, 430], [622, 720, 460],
+                   [720, 762, 430], [886, 931, 430], [1058, 1101, 430], [1229, 1273, 430]],
+    "flags": [330, 1000],
+    "signs": [
+      {"box": [62, 296, 100, 34], "lines": ["BIGLY"], "size": 16, "fill": "#1f3a7a", "ink": "#ffffff"},
+      {"box": [470, 296, 90, 34], "lines": ["MAGA"], "size": 16, "fill": "#c8202e", "ink": "#ffffff"},
+      {"box": [800, 296, 90, 34], "lines": ["YUGE"], "size": 16, "fill": "#1f3a7a", "ink": "#ffffff"},
+      {"box": [1130, 296, 90, 34], "lines": ["MAGA"], "size": 16, "fill": "#c8202e", "ink": "#ffffff"}
+    ]
+  },
+  "gags": {
+    "feet_y": 572,
+    "durations": [1.2, 0.35, 0.8, 0.8, 1.8, 2.2, 2.2, 1.2],
+    "actors": [
+      {"name": "fan", "sheet": "fan", "scale": 0.215, "x": 150, "poses": [1, 2, 3, 4, 3, 1, 1, 1],
+       "centre_poses": [4], "nudge": {"4": [0, -14], "5": [0, -2]}},
+      {"name": "map", "sheet": "weather", "scale": 0.27, "x": 370, "poses": [1, 1, 1, 1, 1, 1, 1, 1]},
+      {"name": "presenter", "sheet": "weather", "scale": 0.27, "x": 490, "poses": [2, 2, 2, 2, 2, 3, 3, 4]},
+      {"name": "cart", "sheet": "covfefe", "scale": 0.27, "x": 800, "poses": [1, 1, 1, 1, 1, 1, 1, 1]},
+      {"name": "barista", "sheet": "covfefe", "scale": 0.24, "x": 915, "poses": [2, 2, 3, 3, 3, 2, 4, 4]},
+      {"name": "gazer", "sheet": "eclipse", "scale": 0.19, "x": 1120, "flip": true, "poses": [1, 1, 1, 1, 2, 2, 3, 3],
+       "nudge": {"8": [-4, 0]}},
+      {"name": "helper", "sheet": "eclipse", "scale": 0.19, "x": 1245, "poses": [4, 4, 4, 4, 4, 4, 4, 4]}
+    ],
+    "labels": [
+      {"box": [756, 511, 88, 24], "lines": ["COVFEFE"], "size": 10, "fill": "#fff6e0", "ink": "#6b2a12"},
+      {"frames": [3], "box": [44, 336, 212, 40], "lines": ["MAKE AMERICA"], "size": 16, "fill": "#ffffff", "ink": "#c8202e"},
+      {"frames": [4], "box": [44, 336, 212, 40], "lines": ["GREAT AGAIN!"], "size": 16, "fill": "#ffffff", "ink": "#c8202e"},
+      {"frames": [5], "box": [512, 216, 320, 76], "lines": ["MAKE AMERICA", "GREAT AGAIN!"], "size": 22, "fill": "#c8202e", "ink": "#ffffff"},
+      {"frames": [5, 6], "box": [1070, 350, 216, 54], "lines": ["PLEASE WEAR", "THE GLASSES!"], "size": 14, "fill": "#ffffff", "ink": "#5a2a8a"},
+      {"frames": [6, 7], "box": [380, 352, 226, 54], "lines": ["FIXED IT WITH", "A SHARPIE!"], "size": 14, "fill": "#ffffff", "ink": "#1f3a7a"},
+      {"frames": [1, 2], "box": [840, 372, 150, 40], "lines": ["COV...FEFE?"], "size": 12, "fill": "#ffffff", "ink": "#6b2a12"},
+      {"frames": [7, 8], "box": [820, 352, 200, 54], "lines": ["DESPITE THE", "CONSTANT..."], "size": 14, "fill": "#ffffff", "ink": "#6b2a12"},
+      {"frames": [7, 8], "box": [1050, 372, 160, 40], "lines": ["I LOOKED."], "size": 14, "fill": "#ffffff", "ink": "#b8500a"}
+    ]
+  },
+  "runner": {
+    "strip": [2688, 200], "top": 414, "feet_y": 174, "speed": 190, "frame_time": 0.16,
+    "actors": [
+      {"sheet": "golf", "poses": [1, 2], "scale": 0.4, "x": 900, "anchor": "right"},
+      {"sheet": "golf", "poses": [3, 4], "scale": 0.33, "x": 610}
+    ]
+  }
+}

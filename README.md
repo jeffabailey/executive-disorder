@@ -57,6 +57,15 @@ R (rematch during a match) is keyboard only.
 
 The game starts with fighter IDs `obama` and `trump`. Keep these IDs if you want the starter matchup to remain available.
 
+### Claude Code skills
+
+Two project skills in `.claude/skills/` do this work with Canva art. Claude Code finds them when you open this folder.
+
+- `/create-fighter` draws a fighter's 24 poses and portrait and adds the fighter to the roster.
+- `/create-stage-background` draws an animated stage and adds it to the stage list.
+
+Their scripts need Python 3.10 or later with `numpy` and `Pillow`.
+
 ## Checks
 
 Import the textures (needed once, and after you change art), then run the resource smoke test and a short headless scene launch:
@@ -67,3 +76,8 @@ godot --headless --path . --script res://tests/content_catalog_smoke.gd
 godot --headless --path . --quit-after 5
 ```
 
+After a change in `.claude/skills/`, run the tests of the skill scripts (they also need `pytest`):
+
+```sh
+python3 -m pytest tests/skills -q
+```
