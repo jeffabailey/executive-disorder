@@ -1,0 +1,29 @@
+[gd_resource type="Resource" script_class="FighterDefinition" load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://src/data/fighter_definition.gd" id="1"]
+[ext_resource type="Resource" path="res://content/moves/cherry_chop.tres" id="2"]
+[ext_resource type="Resource" path="res://content/stages/delaware_crossing.tres" id="3"]
+[ext_resource type="Texture2D" path="res://content/fighters/washington/sheet.png" id="4"]
+[ext_resource type="Texture2D" path="res://content/fighters/washington/portrait.png" id="5"]
+
+[resource]
+script = ExtResource("1")
+fighter_id = &"washington"
+display_name = "WASHINGTON"
+title = "THE FOUNDING FIST"
+suit_color = Color(0.141, 0.314, 0.722, 1)
+accent_color = Color(0.941, 0.706, 0.161, 1)
+skin_color = Color(0.910, 0.706, 0.549, 1)
+hair_style = "long"
+hair_color = Color(0.949, 0.941, 0.918, 1)
+tie_color = Color(0.957, 0.937, 0.886, 1)
+facial_hair = "none"
+body_width_scale = 1.04
+portrait_tag = "W"
+walk_speed = 230.0
+jump_velocity = 505.0
+basic_damage = 9
+special_move = ExtResource("2")
+home_stage = ExtResource("3")
+sprite_sheet = ExtResource("4")
+portrait = ExtResource("5")

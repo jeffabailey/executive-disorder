@@ -20,6 +20,7 @@ func _run_checks() -> void:
 	_check_art_stage(stages, &"capital_plaza")
 	_check_art_stage(stages, &"mar_a_lago")
 	_check_art_stage(stages, &"lincoln_memorial")
+	_check_art_stage(stages, &"delaware_crossing")
 	_check_parallax_coverage(stages)
 	await _check_opening_flow()
 	await _check_gamepad_flow()
@@ -33,6 +34,10 @@ func _run_checks() -> void:
 	_check(by_id.has(&"lincoln"), "Lincoln must be present in the catalog.")
 	if by_id.has(&"lincoln"):
 		_check_fighter_art(by_id[&"lincoln"])
+	_check(by_id.has(&"washington"), "Washington must be present in the catalog.")
+	if by_id.has(&"washington"):
+		_check_fighter_art(by_id[&"washington"])
+		_check(by_id[&"washington"].home_stage.stage_id == &"delaware_crossing", "Washington's home stage must be the Delaware Crossing.")
 	if by_id.has(&"obama") and by_id.has(&"trump"):
 		_check(by_id[&"obama"].special_move.move_id == &"obamacare_sweep", "Obama's move resource must stay independently named.")
 		_check(by_id[&"trump"].special_move.move_id == &"maga_attack", "Trump's move resource must stay independently named.")
