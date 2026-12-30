@@ -46,6 +46,21 @@ def test_cut_finds_every_pose_and_removes_the_background(built):
     assert not [c for _, c in colours if c[3] and c[1] > 150]
 
 
+def test_figures_drawn_close_together_are_cut_apart_and_keep_their_loose_pieces(tmp_path):
+    sheet = Image.new("RGB", (640, 362), "#00ff00")
+    draw = ImageDraw.Draw(sheet)
+    # The second figure starts 12 px after the first; a small hat floats 12 px above it.
+    for box in ((40, 80, 140, 300), (152, 80, 252, 300), (190, 48, 220, 68), (400, 80, 500, 300)):
+        draw.rectangle(box, fill="#c02030", outline="#101010")
+    sheet.save(tmp_path / "sheets.png")
+    result = run("cut_poses.py", tmp_path / "sheets.png", tmp_path / "cut", "--grid", "1x1", "--cell", "640x362", "--names", "pair")
+    assert result.returncode == 0, result.stderr
+    sizes = [Image.open(tmp_path / f"cut/pair_{n}.png").size for n in (1, 2, 3)]
+    assert len(list((tmp_path / "cut").iterdir())) == 3
+    assert all(90 <= width <= 101 for width, _ in sizes)
+    assert sizes[1][1] > 245 and sizes[0][1] < 225 and sizes[2][1] < 225
+
+
 def test_frames_have_stage_sizes_and_the_crowd_stops_at_the_rail(built):
     stage = json.loads(EXAMPLE.read_text())
     assert len(list((built / "out").glob("*.png"))) == 8 + len(stage["gags"]["durations"]) + 2

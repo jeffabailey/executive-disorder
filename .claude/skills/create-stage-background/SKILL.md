@@ -2,7 +2,7 @@
 name: create-stage-background
 description: Creates an animated, looping, Street Fighter style stage background in Canva (backdrop, cheering crowd, joke characters with speech bubbles, a runner crossing) and wires it into the Godot game Executive Disorder as a playable stage. Use when the user wants a new stage, arena, or background for a fighter, or wants to change the jokes, crowd, or scenery of an existing one.
 metadata:
-  version: "1.0.2"
+  version: "1.0.3"
 ---
 
 # Create Stage Background

@@ -70,6 +70,37 @@ def drop_floor_shadow(sprite, background):
     return image.crop(image.getchannel("A").getbbox())
 
 
+def part_figures(parts, small):
+    """Split parts that hold several figures whose drawings do not touch.
+
+    Growing the mask keeps a broken outline in one part, but it also joins two
+    figures drawn close together. Each large solid shape is a figure of its own;
+    smaller shapes go with the nearest one.
+    """
+    largest = max(len(p) for p in parts)
+    result = []
+    for part in parts:
+        mask = np.zeros_like(small)
+        mask[part[:, 0], part[:, 1]] = True
+        shapes = components(mask & small)
+        figures = [[s] for s in shapes if len(s) >= largest * 0.25]
+        if len(figures) < 2:
+            result.append(part)
+            continue
+        for shape in (s for s in shapes if len(s) < largest * 0.25):
+            nearest_figure(shape, figures).append(shape)
+        result.extend(np.concatenate(f) for f in figures)
+    return result
+
+
+def nearest_figure(piece, figures):
+    """Return the figure whose main shape comes closest to any cell of the piece."""
+    def gap(figure):
+        return min(np.abs(figure[0] - cell).sum(axis=1).min() for cell in piece)
+
+    return min(figures, key=gap)
+
+
 def split_row(pixels, background, top, bottom):
     """Return the sprites between two rows, left to right."""
     alpha = pixels[top:bottom, :, 3] > 0
@@ -79,6 +110,7 @@ def split_row(pixels, background, top, bottom):
     parts = components(grown)
     if not parts:
         return []
+    parts = part_figures(parts, small)
     largest = max(len(p) for p in parts)
     parts = [p for p in parts if len(p) > largest * 0.004]
     # Loose pieces (a thrown cookie, dizzy stars) belong to the nearest figure.

@@ -2,7 +2,7 @@
 name: create-fighter
 description: Creates a playable fighter for the Godot game Executive Disorder, with a Street Fighter II style caricature drawn in Canva (24 poses with matching facial expressions, plus a portrait), a signature move, and the resource files that put it on the roster. Use when the user wants a new fighter or character, or wants to redraw or add detail to an existing fighter's poses, face, or costume.
 metadata:
-  version: "1.0.1"
+  version: "1.0.2"
 ---
 
 # Create Fighter
