@@ -2,6 +2,12 @@
 
 Executive Disorder is a 2D political brawler made with Godot 4.8. The opening match is Obama versus Trump, with solo CPU and local two-player modes. Fighters, signature moves, and stages are data resources; the shared actor and match code discovers content from folders.
 
+![The opening: Obama and Trump trade kicks, the camera climbs a tower, and the Executive Disorder logo lands](docs/images/title.gif)
+
+![Trump fights Washington at the Delaware Crossing while a ferryman, a dollar bill, and a courtier react](docs/images/delaware-crossing.gif)
+
+![Obama fights Lincoln at the Lincoln Memorial while a cheering crowd holds up signs](docs/images/lincoln-memorial.gif)
+
 ## Run
 
 Open this folder in Godot 4.8 or run:
