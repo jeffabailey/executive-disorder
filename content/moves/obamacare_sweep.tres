@@ -6,7 +6,6 @@
 script = ExtResource("1")
 move_id = &"obamacare_sweep"
 display_name = "OBAMACARE SWEEP!"
-input_hint = "G"
 attack_kind = "sweep"
 damage = 17
 speed = 510.0

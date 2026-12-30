@@ -592,13 +592,19 @@ func _draw_lower_panels() -> void:
 func _has_gamepad(player_index: int) -> bool:
 	return Input.get_connected_joypads().has(player_index)
 
+func _special_key(player: int) -> String:
+	for event in InputMap.action_get_events("ed_p%d_special" % player):
+		if event is InputEventKey:
+			return OS.get_keycode_string(event.physical_keycode)
+	return ""
+
 func _draw_move_card(fighter: ExecutiveFighter, x: float, is_left: bool) -> void:
 	var move := fighter.definition.special_move
 	var align := HORIZONTAL_ALIGNMENT_LEFT if is_left else HORIZONTAL_ALIGNMENT_RIGHT
 	var start_x := x if is_left else x - 250.0
 	var font := ThemeDB.fallback_font
 	draw_string(font, Vector2(start_x, 661), move.display_name if move != null else "SIGNATURE MOVE", align, 250, 14, fighter.definition.accent_color)
-	var hint := move.input_hint if move != null else ("G" if fighter.player_number == 1 else "L")
+	var hint := _special_key(fighter.player_number)
 	if _has_gamepad(fighter.player_number - 1) and not (fighter.player_number == 2 and cpu_enabled):
 		hint = "Y"
 	draw_string(font, Vector2(start_x, 684), "SPECIAL  [%s]" % hint, align, 250, 10, Color(0.79, 0.85, 0.95))

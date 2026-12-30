@@ -164,6 +164,7 @@ func _check_gamepad_flow() -> void:
 	game._process(0.01)
 	for slot in range(2):
 		_check_pad_fighter(game, slot)
+	_check(game._special_key(1) == "G" and game._special_key(2) == "L", "The special move hint must show each player's own key.")
 	for device in range(2):
 		var before := game.backdrop.definition
 		_tap_pad(game, device, JOY_BUTTON_RIGHT_SHOULDER)

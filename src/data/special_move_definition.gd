@@ -5,7 +5,6 @@ extends Resource
 
 @export var move_id: StringName = &"signature"
 @export var display_name: String = "Signature Move"
-@export var input_hint: String = "SPECIAL"
 @export_enum("projectile", "sweep") var attack_kind: String = "projectile"
 @export_range(1, 100, 1) var damage: int = 22
 @export_range(100.0, 900.0, 10.0) var speed: float = 520.0

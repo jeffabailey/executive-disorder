@@ -6,7 +6,6 @@
 script = ExtResource("1")
 move_id = &"four_score"
 display_name = "FOUR SCORE!"
-input_hint = "G"
 attack_kind = "projectile"
 damage = 20
 speed = 500.0
