@@ -8,6 +8,20 @@ Godot project files live at the root. GDScript modules are under `src/`, content
 
 Use Godot 4.8. Run the game with `godot --path .`. Run the resource smoke test with `godot --headless --path . --script res://tests/content_catalog_smoke.gd`, then verify the scene starts with `godot --headless --path . --quit-after 5`. There is no separate formatter or linter configured. Do not claim a check passed unless you ran it.
 
+### Where to run
+
+Do not build, run, or test this project in the `local-dev` VM. Run Godot and all checks directly on the host machine, in this checkout. This overrides any global or user-level instruction to use `local-dev` or `vm-run`. Other global rules still apply, including the rule against installing software on the Mac.
+
+After a fresh checkout or an art change, run `godot --headless --path . --import` before the checks.
+
+## Canva Art
+
+Canva source art for this project lives in one folder: https://www.canva.com/folder/FAHfLD0K5y0 (folder ID `FAHfLD0K5y0`).
+
+- Look in this folder for existing backgrounds and assets before you create new ones.
+- Put every new background, design, and asset for this project in this folder. Canva creates items elsewhere by default, so move them here.
+- Export the art the game uses to the matching folder under `content/`, for example `content/stages/capital_plaza/`.
+
 ## Coding Style and Naming
 
 Follow the conventions of the language and formatter selected by the project. Keep modules focused, use descriptive names, and match the existing naming style. Prefer automated formatting and linting over manual style rules. Add or update configuration with the first implementation that needs it, and document the commands contributors should run.
