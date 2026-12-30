@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="SpecialMoveDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/data/special_move_definition.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+move_id = &"big_stick"
+display_name = "BIG STICK!"
+input_hint = "G"
+attack_kind = "sweep"
+damage = 20
+speed = 460.0
+cooldown = 1.1
+effect_color = Color(1.000, 0.761, 0.290, 1)
