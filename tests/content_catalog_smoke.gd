@@ -62,6 +62,8 @@ func _run_checks() -> void:
 		_check_fighter_art(by_id[&"obama"])
 		_check_fighter_art(by_id[&"trump"])
 		_check_special_behaviors(by_id[&"obama"], by_id[&"trump"])
+	# The audio thread releases the stopped menu cues.
+	await create_timer(0.3).timeout
 	quit(1 if failed else 0)
 
 func _check_catalog_id_validation() -> void:
@@ -147,8 +149,17 @@ func _check_opening_flow() -> void:
 	Input.action_release("ed_confirm")
 	game._process(MatchController.VERSUS_SECONDS)
 	_check(game.screen == MatchController.Screen.MATCH and game.fighters[0].visible, "The match must follow the versus screen.")
+	game._load_stage(game.stage_index + 1)
+	var match_stage := game.backdrop.definition
 	_tap(game, "ed_open_select")
+	_check(_shows_right_home_stage(game), "Character select must preview the opponent's home stage.")
+	_tap(game, "ed_p2_select_next")
+	_check(_shows_right_home_stage(game), "The stage preview must follow the opponent.")
+	_check(game._select_hint(0).begins_with("← / →" if game._has_gamepad(0) else "Q / E"), "Player one's hint must name the connected device's buttons.")
+	if not game._has_gamepad(1):
+		_check(game._select_hint(1).begins_with("↑ / ↓" if game._has_gamepad(0) else "U / O"), "The CPU hint must name the buttons that change the CPU opponent.")
 	_tap(game, "ed_cancel")
+	_check(game.backdrop.definition == match_stage, "Cancel must bring back the stage of the match.")
 	_check(game.screen == MatchController.Screen.MATCH, "Cancel must return to a match in progress.")
 	await process_frame
 	game.free()
@@ -174,6 +185,13 @@ func _check_gamepad_flow() -> void:
 	_tap_pad(game, 0, JOY_BUTTON_DPAD_DOWN)
 	_check(game.selected_roster_indices == picks, "Player one must not change player two's fighter in local versus.")
 	_tap_pad(game, 0, JOY_BUTTON_A)
+	_check(game.screen == MatchController.Screen.SELECT and game.players_ready == [true, false], "Local versus must wait for both players to lock in.")
+	_tap_pad(game, 0, JOY_BUTTON_DPAD_RIGHT)
+	_check(game.selected_roster_indices == picks, "A locked-in player must not change fighter.")
+	_tap_pad(game, 1, JOY_BUTTON_B)
+	_check(game.screen == MatchController.Screen.SELECT and not game.players_ready.has(true), "Cancel must unlock the players before it leaves the screen.")
+	_tap_pad(game, 0, JOY_BUTTON_A)
+	_tap_pad(game, 1, JOY_BUTTON_A)
 	_check(game.screen == MatchController.Screen.VERSUS, "A must confirm the fighters.")
 	_check(_shows_right_home_stage(game), "The match must use the right fighter's home stage.")
 	_pad_button(0, JOY_BUTTON_A, true)
@@ -189,9 +207,23 @@ func _check_gamepad_flow() -> void:
 		var before := game.backdrop.definition
 		_tap_pad(game, device, JOY_BUTTON_RIGHT_SHOULDER)
 		_check(game.backdrop.definition != before, "The right shoulder button must change the scene.")
-	game._finish_round(0)
+	_pad_button(0, JOY_BUTTON_B, true)
+	game._process(0.01)
+	game.fighters[1].position.x = 1220.0
+	game.fighters[1].take_damage(1000, 0.0)
+	game._process(0.01)
+	_check(game.screen == MatchController.Screen.MATCH, "B must duck during a round, and a held B must not leave the round result.")
+	_pad_button(0, JOY_BUTTON_B, false)
+	_check(game.round_finished and game.round_wins == [1, 0], "A knockout must win the round.")
+	game._process(1.0)
+	_check(game.fighters[1].position.x <= 1280.0 - ExecutiveFighter.DOWN_MARGIN, "A knocked-out fighter must stay in view.")
+	_check(game.hud.visible and game.hud.result == game.winner_text and not game.hud.prompt.is_empty(), "The display must show the round result and the next step.")
 	_tap_pad(game, 0, JOY_BUTTON_A)
 	_check(game.round_finished, "A must not skip the round result.")
+	_tap_pad(game, 0, JOY_BUTTON_B)
+	_check(game.screen == MatchController.Screen.SELECT, "B must open character select from the round result.")
+	_tap_pad(game, 0, JOY_BUTTON_B)
+	_check(game.screen == MatchController.Screen.MATCH and game.round_finished, "B must return to the round result.")
 	_tap_pad(game, 1, JOY_BUTTON_START)
 	_check(game.round_number == 2 and not game.round_finished, "Start must begin the next round.")
 	game._finish_round(0)
@@ -212,6 +244,7 @@ func _check_gamepad_flow() -> void:
 		for tap in range(posmod(picks[slot] - picks[1 - slot], game.roster.size())):
 			_tap_pad(game, slot, JOY_BUTTON_DPAD_LEFT)
 	_tap_pad(game, 0, JOY_BUTTON_A)
+	_tap_pad(game, 1, JOY_BUTTON_A)
 	_check(game.selected_roster_indices[1] == picks[0] and _shows_right_home_stage(game), "The scene must follow the right fighter when the sides swap.")
 	await process_frame
 	game.free()

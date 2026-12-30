@@ -26,9 +26,10 @@ godot --path .
 | Strike | F | K |
 | Signature move | G | L |
 | Character select | C, then Q / E | C, then U / O |
+| Lock in (local versus) | F | K |
 | CPU / local versus | C, then V | C, then V |
 
-The game opens with an arcade-style sequence: a street face-off, a camera climb, and the title screen. It repeats until you start. Press Enter (or Start) to skip to the title, and again to open character select. Enter confirms the fighters and shows the versus screen; press it again to skip that. Escape goes back to the title, or to the match if you opened character select during one. The match uses the home stage of the fighter on the right; F1 changes the scene. R starts a rematch.
+The game opens with an arcade-style sequence: a street face-off, a camera climb, and the title screen. It repeats until you start. Press Enter (or Start) to skip to the title, and again to open character select. Character select previews the home stage of the fighter on the right. Enter confirms the fighters and shows the versus screen; press it again to skip that. In local versus, each player locks in a fighter and the match starts when both are ready; Enter starts it at once, and Escape unlocks. Escape goes back to the title, or to the match if you opened character select during one. The match uses the home stage of the fighter on the right; F1 changes the scene. R starts a rematch.
 The match starts against the CPU. Press V in character select to switch to local two-player mode.
 Matches are best of three rounds. Enter starts the next round, or a rematch after the match; the timer awards the round to the fighter with more health, or a draw when health is tied.
 
@@ -43,13 +44,13 @@ Connect a controller before or during play; there is nothing to set up. Controll
 | Duck / block | B, or stick / D-pad down; hold away from opponent to block |
 | Strike | X |
 | Signature move | Y |
-| Start, confirm fighters, skip | A or Start |
+| Start, confirm fighters, skip | A or Start; in local versus, each player locks in |
 | Next round, rematch | Start |
 | Choose fighter | D-pad, stick, or shoulder buttons, left / right |
 | Choose the CPU opponent | Player 1: D-pad or stick, up / down |
 | Change scene | Right shoulder button (RB) during a match |
-| Character select | Back |
-| Return from character select | B |
+| Character select | Back at any time, or B after a round |
+| Return from character select | B; the first press unlocks locked-in fighters |
 | CPU / local versus | Player 1: right stick click in character select |
 
 R (rematch during a match) is keyboard only.
@@ -72,6 +73,10 @@ Three project skills in `.claude/skills/` do this work with Canva art. Claude Co
 - `/create-fighter-with-stage` does both as one job, for a new fighter with its own home stage.
 
 Their scripts need Python 3.10 or later with `numpy` and `Pillow`.
+
+## Font
+
+Character select uses Press Start 2P, under the SIL Open Font License (`content/fonts/OFL.txt`).
 
 ## Checks
 

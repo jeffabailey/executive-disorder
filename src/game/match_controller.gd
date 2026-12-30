@@ -4,11 +4,16 @@ extends Node2D
 const Fighter = preload("res://src/actors/fighter.gd")
 const Catalog = preload("res://src/data/content_catalog.gd")
 const VersusLabel = preload("res://content/title/versus.png")
-const GAMEPAD_HELP := "STICK / D-PAD MOVE   A JUMP   B DUCK   X STRIKE   Y SPECIAL"
+const GAMEPAD_HELP := "STICK MOVE  A JUMP  B DUCK  X STRIKE"
 const VERSUS_SECONDS := 2.6
+const ROUND_SECONDS := 99.0
+## The controls show this long at the start of a match.
+const HELP_SECONDS := 8.0
 const WALK_DEADZONE := 0.2
 ## The stick must tilt this far to count as a press, so walking does not duck or jump.
 const PRESS_DEADZONE := 0.5
+## The previewed stage is dimmed behind the character select screen.
+const PREVIEW_TINT := Color(0.5, 0.5, 0.62)
 
 enum Screen { TITLE, SELECT, VERSUS, MATCH }
 
@@ -20,7 +25,7 @@ var stage_index := 0
 var elapsed := 0.0
 var round_number := 1
 var round_wins: Array[int] = [0, 0]
-var round_seconds := 99.0
+var round_seconds := ROUND_SECONDS
 var round_finished := false
 var match_over := false
 var winner_text := ""
@@ -30,9 +35,13 @@ var screen := Screen.TITLE
 var select_return_screen := Screen.TITLE
 var versus_time := 0.0
 var title: TitleSequence
+var select_screen: SelectScreen
+var hud: MatchHud
+var players_ready: Array[bool] = [false, false]
 var cpu_enabled := true
 var selected_roster_indices := [0, 1]
 var selection_backup_indices: Array = []
+var selection_backup_stage := 0
 var _key_was_down: Dictionary = {}
 
 func _ready() -> void:
@@ -54,6 +63,12 @@ func _ready() -> void:
 	add_child(title)
 	title.setup(_selected_profile(0), _selected_profile(1))
 	title.started.connect(_open_selection.bind(Screen.TITLE))
+	select_screen = SelectScreen.new()
+	add_child(select_screen)
+	select_screen.setup(roster)
+	hud = MatchHud.new()
+	hud.z_index = 3
+	add_child(hud)
 	_show_screen(Screen.TITLE)
 
 func _process(delta: float) -> void:
@@ -66,15 +81,18 @@ func _process(delta: float) -> void:
 				title.step(delta)
 		Screen.SELECT:
 			_process_selection()
+			_update_select_status()
+			select_screen.step(delta)
 		Screen.VERSUS:
 			versus_time = maxf(0.0, versus_time - delta)
 			if versus_time <= 0.0 or _edge_action("ed_confirm"):
 				begin_match()
 		Screen.MATCH:
-			if _edge_action("ed_open_select"):
+			if _fighters_requested():
 				_open_selection(Screen.MATCH)
 			else:
 				_process_match(delta)
+				_update_hud()
 	queue_redraw()
 
 ## Starts a fresh match at once, without the title, select, or versus screens.
@@ -87,13 +105,31 @@ func _show_screen(next: Screen) -> void:
 	_ignore_held_buttons()
 	if title != null:
 		title.visible = screen == Screen.TITLE
+	if select_screen != null:
+		select_screen.visible = screen == Screen.SELECT
+	if hud != null:
+		hud.visible = screen == Screen.MATCH
+		_update_hud()
+	backdrop.modulate = PREVIEW_TINT if screen == Screen.SELECT else Color.WHITE
 	for fighter in fighters:
 		fighter.visible = screen == Screen.MATCH
 
 func _open_selection(return_screen: Screen) -> void:
 	select_return_screen = return_screen
 	selection_backup_indices = selected_roster_indices.duplicate()
+	selection_backup_stage = stage_index
+	players_ready = [false, false]
+	select_screen.open(selected_roster_indices)
+	_show_stage(_home_stage_index())
+	_update_select_status()
 	_show_screen(Screen.SELECT)
+
+## B ducks during a round, so it opens character select only after one.
+func _fighters_requested() -> bool:
+	# Read both on each frame, so a B held through the knockout is not a new press.
+	var opened := _edge_action("ed_open_select")
+	var cancelled := _edge_action("ed_cancel")
+	return opened or (cancelled and round_finished)
 
 func _process_match(delta: float) -> void:
 	announcer_time = maxf(0.0, announcer_time - delta)
@@ -124,25 +160,50 @@ func _process_match(delta: float) -> void:
 
 func _draw() -> void:
 	match screen:
-		Screen.SELECT:
-			_draw_selection_screen()
 		Screen.VERSUS:
 			_draw_versus_screen()
 		Screen.MATCH:
 			_draw_match()
 
 func _draw_match() -> void:
-	_draw_header()
-	_draw_health_bars()
-	_draw_lower_panels()
-	if announcer_time > 0.0 and not round_finished:
-		var scale := 1.0 + (2.4 - announcer_time) * 0.035
-		_draw_center_label(announcer_text, 356, 58, Color(1, 0.88, 0.52), scale)
+	# This dims the stage only: the fighters and the display are drawn above it.
 	if not winner_text.is_empty():
 		draw_rect(Rect2(0, 0, 1280, 720), Color(0.015, 0.025, 0.06, 0.48))
-		_draw_center_label(winner_text, 345, 36, Color(1, 0.84, 0.49), 1.0)
-		var prompt := "PRESS ENTER OR START TO RUN IT BACK" if match_over else "PRESS ENTER OR START FOR NEXT ROUND"
-		_draw_center_label(prompt, 395, 16, Color(0.9, 0.93, 1), 1.0)
+
+func _update_hud() -> void:
+	hud.fighters = fighters
+	hud.round_wins = round_wins
+	hud.round_number = round_number
+	hud.clock_seconds = ceili(round_seconds)
+	hud.second_is_cpu = cpu_enabled
+	hud.announcement = announcer_text if announcer_time > 0.0 else ""
+	hud.result = winner_text
+	hud.prompt = "PRESS %s FOR %s" % ["START" if _has_gamepad(0) else "ENTER", "A REMATCH" if match_over else "THE NEXT ROUND"]
+	hud.menu_keys = _match_menu_keys()
+	for player_index in range(2):
+		hud.special_hints[player_index] = _special_hint(player_index)
+	var opening := round_number == 1 and round_seconds > ROUND_SECONDS - HELP_SECONDS
+	hud.help_lines = _match_help() if opening else ([] as Array[String])
+	hud.queue_redraw()
+
+func _match_menu_keys() -> String:
+	if _has_gamepad(0):
+		return "B  FIGHTERS     RB  CHANGE STAGE     R  REMATCH"
+	return "C  FIGHTERS     F1  CHANGE STAGE     R  REMATCH"
+
+func _match_help() -> Array[String]:
+	var lines: Array[String] = [GAMEPAD_HELP if _has_gamepad(0) else "A / D MOVE  W JUMP  S DUCK  F STRIKE"]
+	if not cpu_enabled:
+		lines[0] = "P1  " + lines[0]
+		lines.append("P2  " + (GAMEPAD_HELP if _has_gamepad(1) else "← / → MOVE  ↑ JUMP  ↓ DUCK  K STRIKE"))
+	return lines
+
+## The signature move and its button; the CPU has no button to show.
+func _special_hint(player_index: int) -> String:
+	var move := fighters[player_index].definition.special_move
+	if move == null or (player_index == 1 and cpu_enabled):
+		return ""
+	return "%s  %s" % ["Y" if _has_gamepad(player_index) else _special_key(player_index + 1), move.display_name]
 
 func _read_player_one() -> Dictionary:
 	var direction := Input.get_axis("ed_p1_left", "ed_p1_right")
@@ -176,6 +237,11 @@ func _register_controls() -> void:
 	_add_menu_action("ed_open_select", KEY_C, 0, JOY_BUTTON_BACK)
 	_add_menu_action("ed_open_select", KEY_C, 1, JOY_BUTTON_BACK)
 	_add_menu_action("ed_toggle_mode", KEY_V, 0, JOY_BUTTON_RIGHT_STICK)
+	_add_menu_action("ed_p1_ready", KEY_F, 0, JOY_BUTTON_A)
+	_add_menu_action("ed_p2_ready", KEY_K, 1, JOY_BUTTON_A)
+	_add_joy_button("ed_p1_ready", 0, JOY_BUTTON_START)
+	_add_joy_button("ed_p2_ready", 1, JOY_BUTTON_START)
+	_add_key("ed_start_match", KEY_ENTER)
 	for device in range(2):
 		_add_menu_action("ed_confirm", KEY_ENTER, device, JOY_BUTTON_START)
 		_add_joy_button("ed_confirm", device, JOY_BUTTON_A)
@@ -209,11 +275,14 @@ func _register_player_controls(player: int, device: int, left: Key, right: Key, 
 	_add_joy_axis(action_prefix + "duck", device, JOY_AXIS_LEFT_Y, 1.0)
 
 func _add_button_action(action: String, keycode: Key, device: int, joy_button: JoyButton) -> void:
+	_add_key(action, keycode)
+	_add_joy_button(action, device, joy_button)
+
+func _add_key(action: String, keycode: Key) -> void:
 	_ensure_action(action)
 	var key_event := InputEventKey.new()
 	key_event.physical_keycode = keycode
 	_add_event_if_missing(action, key_event)
-	_add_joy_button(action, device, joy_button)
 
 func _add_axis_action(action: String, keycode: Key, device: int, joy_axis: JoyAxis, axis_value: float) -> void:
 	_ensure_action(action, WALK_DEADZONE)
@@ -327,16 +396,22 @@ func _spawn_fighters() -> void:
 
 ## The fighter on the right defends their home stage.
 func _load_home_stage() -> void:
-	_load_stage(maxi(0, stages.find(_selected_profile(1).home_stage)))
+	_load_stage(_home_stage_index())
+
+func _home_stage_index() -> int:
+	return maxi(0, stages.find(_selected_profile(1).home_stage))
 
 func _load_stage(index: int) -> void:
 	if stages.is_empty():
 		return
+	_show_stage(index)
+	announcer_text = backdrop.definition.display_name
+	announcer_time = 1.65
+
+func _show_stage(index: int) -> void:
 	stage_index = posmod(index, stages.size())
 	backdrop.definition = stages[stage_index]
 	backdrop.queue_redraw()
-	announcer_text = backdrop.definition.display_name
-	announcer_time = 1.65
 
 func _find_fighter(fighter_id: StringName) -> FighterDefinition:
 	for profile in roster:
@@ -350,7 +425,7 @@ func _reset_match() -> void:
 	round_finished = false
 	match_over = false
 	winner_text = ""
-	round_seconds = 99.0
+	round_seconds = ROUND_SECONDS
 	announcer_text = "FIGHT!"
 	announcer_time = 1.4
 	_ignore_held_buttons()
@@ -360,8 +435,8 @@ func _start_next_round() -> void:
 	round_number += 1
 	round_finished = false
 	winner_text = ""
-	round_seconds = 99.0
-	announcer_text = "ROUND %02d!" % round_number
+	round_seconds = ROUND_SECONDS
+	announcer_text = "ROUND %d!" % round_number
 	announcer_time = 1.4
 	_ignore_held_buttons()
 	_spawn_fighters()
@@ -371,17 +446,17 @@ func _finish_round(winner_index: int) -> void:
 		return
 	round_finished = true
 	if winner_index < 0:
-		winner_text = "ROUND %02d  ·  DRAW" % round_number
+		winner_text = "ROUND %d: DRAW" % round_number
 		return
 	var winner := fighters[winner_index]
 	winner.celebrating = true
 	fighters[1 - winner_index].defeated = true
 	round_wins[winner_index] += 1
-	if round_wins[winner_index] >= 2:
+	if round_wins[winner_index] >= MatchHud.WINS_NEEDED:
 		match_over = true
 		winner_text = "%s WINS THE MATCH!" % winner.definition.display_name
 	else:
-		winner_text = "%s TAKES ROUND %02d!" % [winner.definition.display_name, round_number]
+		winner_text = "%s TAKES ROUND %d!" % [winner.definition.display_name, round_number]
 
 func _time_winner() -> int:
 	if fighters.size() < 2:
@@ -429,55 +504,80 @@ func _process_selection() -> void:
 		_cycle_selection(1, opponent_step)
 	if _edge_action("ed_toggle_mode"):
 		cpu_enabled = not cpu_enabled
-	if _edge_action("ed_confirm"):
+		players_ready = [false, false]
+	if _selection_confirmed():
 		_load_home_stage()
 		versus_time = VERSUS_SECONDS
 		_show_screen(Screen.VERSUS)
 	elif _edge_action("ed_cancel"):
+		if players_ready.has(true):
+			players_ready = [false, false]
+			return
 		if selection_backup_indices.size() == 2:
 			selected_roster_indices = selection_backup_indices.duplicate()
+			_show_stage(selection_backup_stage)
 		if select_return_screen == Screen.TITLE:
 			title.skip_to_title()
 		_show_screen(select_return_screen)
 
+## One press starts a solo match. In local versus each player locks in, and
+## Enter starts at once for two players who share the keyboard.
+func _selection_confirmed() -> bool:
+	# Read every button on each frame, so none of them looks newly pressed later.
+	var confirmed := _edge_action("ed_confirm")
+	var start_now := _edge_action("ed_start_match")
+	var pressed := [_edge_action("ed_p1_ready"), _edge_action("ed_p2_ready")]
+	if cpu_enabled:
+		return confirmed
+	for player_index in range(2):
+		if pressed[player_index] and not players_ready[player_index]:
+			players_ready[player_index] = true
+			select_screen.play_ready()
+	return start_now or not players_ready.has(false)
+
 func _cycle_selection(player_index: int, direction: int) -> void:
+	if players_ready[player_index]:
+		return
 	selected_roster_indices[player_index] = posmod(selected_roster_indices[player_index] + direction, roster.size())
+	select_screen.change_pick(player_index, selected_roster_indices[player_index])
+	if player_index == 1:
+		_show_stage(_home_stage_index())
+
+func _update_select_status() -> void:
+	var labels: Array[String] = ["PLAYER 1", "CPU" if cpu_enabled else "PLAYER 2"]
+	var hints: Array[String] = [_select_hint(0), _select_hint(1)]
+	select_screen.set_status(labels, hints, players_ready, _select_footer(), backdrop.definition.display_name)
+
+## The buttons that change and lock in one player's fighter.
+func _select_hint(player_index: int) -> String:
+	var hint := ("Q / E" if player_index == 0 else "U / O") + "  CHOOSE"
+	if _has_gamepad(player_index):
+		hint = "← / →  CHOOSE"
+	elif player_index == 1 and cpu_enabled and _has_gamepad(0):
+		hint = "↑ / ↓  CHOOSE"
+	if cpu_enabled:
+		return hint
+	if players_ready[player_index]:
+		return "LOCKED IN"
+	var ready_key := "A" if _has_gamepad(player_index) else ("F" if player_index == 0 else "K")
+	return "%s\n%s  READY" % [hint, ready_key]
+
+func _select_footer() -> String:
+	var gamepad := _has_gamepad(0)
+	var parts: Array[String] = []
+	if cpu_enabled:
+		parts.append("START  FIGHT" if gamepad else "ENTER  FIGHT")
+	elif not gamepad:
+		parts.append("ENTER  FIGHT NOW")
+	parts.append(("R3" if gamepad else "V") + ("  SWITCH TO 2 PLAYERS" if cpu_enabled else "  SWITCH TO CPU"))
+	parts.append(("B" if gamepad else "ESC") + ("  UNLOCK" if players_ready.has(true) else "  BACK"))
+	return "     ".join(parts)
 
 func _selected_profile(player_index: int) -> FighterDefinition:
 	if roster.is_empty():
 		return null
 	var index: int = posmod(selected_roster_indices[player_index], roster.size())
 	return roster[index]
-
-func _draw_selection_screen() -> void:
-	draw_rect(Rect2(0, 0, 1280, 720), Color(0.012, 0.022, 0.052, 0.84))
-	_draw_center_label("CHOOSE YOUR EXECUTIVE", 205, 31, Color(1, 0.83, 0.45), 1.0)
-	for player_index in range(2):
-		var profile := _selected_profile(player_index)
-		if profile == null:
-			continue
-		var card_x := 170.0 if player_index == 0 else 700.0
-		var accent := profile.accent_color
-		draw_rect(Rect2(card_x, 253, 410, 247), Color(0.06, 0.09, 0.16, 0.96))
-		draw_rect(Rect2(card_x, 253, 410, 4), accent)
-		var font := ThemeDB.fallback_font
-		var player_label := "PLAYER 1" if player_index == 0 else ("CPU OPPONENT" if cpu_enabled else "PLAYER 2")
-		draw_string(font, Vector2(card_x + 28, 291), player_label, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(0.68, 0.77, 0.9))
-		draw_string(font, Vector2(card_x + 28, 350), profile.display_name, HORIZONTAL_ALIGNMENT_LEFT, 270, 30, Color(0.97, 0.98, 1))
-		draw_string(font, Vector2(card_x + 28, 379), profile.title, HORIZONTAL_ALIGNMENT_LEFT, 270, 11, accent)
-		draw_string(font, Vector2(card_x + 28, 427), profile.special_move.display_name if profile.special_move != null else "NO SIGNATURE MOVE", HORIZONTAL_ALIGNMENT_LEFT, 270, 15, accent)
-		draw_string(font, Vector2(card_x + 28, 460), "HOME STAGE  ·  %s" % profile.home_stage.display_name if profile.home_stage != null else "HOME STAGE  ·  TBD", HORIZONTAL_ALIGNMENT_LEFT, 270, 10, Color(0.78, 0.84, 0.94))
-		draw_string(font, Vector2(card_x + 28, 486), "← / →  %d OF %d" % [selected_roster_indices[player_index] + 1, roster.size()], HORIZONTAL_ALIGNMENT_LEFT, 270, 10, Color(0.57, 0.68, 0.83))
-		_draw_roster_portrait(profile, Vector2(card_x + 350, 370))
-	var first_keys := "D-PAD  ← / →" if _has_gamepad(0) else "Q / E"
-	var second_keys := "U / O"
-	if _has_gamepad(1):
-		second_keys = "D-PAD  ← / →"
-	elif cpu_enabled and _has_gamepad(0):
-		second_keys = "D-PAD  ↑ / ↓"
-	_draw_center_label("P1  %s                   %s  %s" % [first_keys, "CPU" if cpu_enabled else "P2", second_keys], 553, 13, Color(0.9, 0.93, 0.98), 1.0)
-	_draw_center_label("V / R3  %s       ENTER / START  FIGHT       B / ESC  RETURN" % ("CPU" if cpu_enabled else "LOCAL VS"), 595, 13, Color(0.9, 0.93, 0.98), 1.0)
-	_draw_center_label("%d EXECUTIVES IN THE ROSTER" % roster.size(), 641, 10, Color(0.56, 0.68, 0.84), 1.0)
 
 func _draw_versus_screen() -> void:
 	var arrival := smoothstep(0.0, 1.0, (VERSUS_SECONDS - versus_time) / 0.35)
@@ -493,7 +593,7 @@ func _draw_versus_screen() -> void:
 		draw_colored_polygon(halves[player_index], profile.accent_color.darkened(0.62))
 		var center := Vector2(640.0 + side * lerpf(900.0, 350.0, arrival), 300)
 		draw_set_transform(center, 0.0, Vector2(3.6, 3.6))
-		_draw_roster_portrait(profile, Vector2.ZERO, false)
+		_draw_roster_portrait(profile, Vector2.ZERO)
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 		var font := ThemeDB.fallback_font
 		draw_string(font, Vector2(center.x - 250, 545), profile.display_name, HORIZONTAL_ALIGNMENT_CENTER, 500, 52, Color(0.97, 0.98, 1))
@@ -503,7 +603,7 @@ func _draw_versus_screen() -> void:
 	if backdrop.definition != null:
 		_draw_center_label(backdrop.definition.display_name, 672, 24, Color(1, 0.88, 0.52), 1.0)
 
-func _draw_roster_portrait(profile: FighterDefinition, center: Vector2, show_tag: bool = true) -> void:
+func _draw_roster_portrait(profile: FighterDefinition, center: Vector2) -> void:
 	if profile.portrait != null:
 		var frame := Rect2(center - Vector2(44, 44), Vector2(88, 88))
 		draw_rect(frame, profile.accent_color.darkened(0.55))
@@ -520,74 +620,11 @@ func _draw_roster_portrait(profile: FighterDefinition, center: Vector2, show_tag
 		draw_polygon(PackedVector2Array([center + Vector2(-20, -16), center + Vector2(-21, -32), center + Vector2(-4, -37), center + Vector2(3, -30), center + Vector2(22, -34), center + Vector2(18, -16)]), PackedColorArray([profile.hair_color]))
 	elif profile.hair_style != "bald":
 		draw_arc(center + Vector2(0, -13), 21, PI, TAU, 20, profile.hair_color, 8.0)
-	if show_tag:
-		draw_string(ThemeDB.fallback_font, center + Vector2(-22, 5), profile.portrait_tag, HORIZONTAL_ALIGNMENT_CENTER, 44, 10, Color(1, 1, 1, 0.82))
 
 func _on_knockout(fighter: ExecutiveFighter) -> void:
 	var winner_index := 1 if fighter == fighters[0] else 0
 	_finish_round(winner_index)
 	announcer_time = 0.0
-
-func _draw_header() -> void:
-	draw_rect(Rect2(0, 0, 1280, 122), Color(0.025, 0.035, 0.07, 0.87))
-	draw_rect(Rect2(0, 118, 1280, 4), Color(0.91, 0.68, 0.32, 0.8))
-	var font := ThemeDB.fallback_font
-	draw_string(font, Vector2(36, 38), "EXECUTIVE", HORIZONTAL_ALIGNMENT_LEFT, -1, 19, Color(0.9, 0.94, 1))
-	draw_string(font, Vector2(36, 76), "DISORDER", HORIZONTAL_ALIGNMENT_LEFT, -1, 31, Color(1, 0.82, 0.42))
-	draw_string(font, Vector2(36, 101), "THE PEOPLE'S ARENA", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(0.58, 0.68, 0.8))
-	if fighters.size() == 2:
-		_draw_nameplate(fighters[0], true)
-		_draw_nameplate(fighters[1], false)
-	var timer := "%02d" % ceili(round_seconds)
-	draw_string(font, Vector2(610, 62), timer, HORIZONTAL_ALIGNMENT_CENTER, 60, 30, Color(1, 0.92, 0.72))
-	draw_string(font, Vector2(585, 84), "ROUND %02d" % round_number, HORIZONTAL_ALIGNMENT_CENTER, 110, 10, Color(0.6, 0.7, 0.85))
-	draw_string(font, Vector2(1062, 38), "F1 / RB  CHANGE SCENE", HORIZONTAL_ALIGNMENT_RIGHT, 180, 11, Color(0.73, 0.81, 0.92))
-	draw_string(font, Vector2(1062, 57), "R  REMATCH    C / BACK  FIGHTERS", HORIZONTAL_ALIGNMENT_RIGHT, 180, 11, Color(0.73, 0.81, 0.92))
-	if backdrop.definition != null:
-		draw_string(font, Vector2(640, 107), backdrop.definition.display_name, HORIZONTAL_ALIGNMENT_CENTER, 340, 10, Color(0.96, 0.75, 0.41))
-
-func _draw_nameplate(fighter: ExecutiveFighter, is_left: bool) -> void:
-	var font := ThemeDB.fallback_font
-	var name_x := 252.0 if is_left else 848.0
-	var align := HORIZONTAL_ALIGNMENT_LEFT if is_left else HORIZONTAL_ALIGNMENT_RIGHT
-	draw_string(font, Vector2(name_x, 41), fighter.definition.display_name, align, 180, 19, Color(0.96, 0.97, 1))
-	var title := fighter.definition.title
-	if fighter.player_number == 2 and cpu_enabled:
-		title = "CPU  ·  " + title
-	draw_string(font, Vector2(name_x, 58), title, align, 180, 8, fighter.definition.accent_color)
-	draw_string(font, Vector2(name_x, 105), "ROUND WINS  %d" % round_wins[fighter.player_number - 1], align, 180, 9, Color(0.75, 0.82, 0.94))
-
-func _draw_health_bars() -> void:
-	if fighters.size() != 2:
-		return
-	_draw_health_bar(fighters[0], Rect2(252, 68, 305, 23), true)
-	_draw_health_bar(fighters[1], Rect2(723, 68, 305, 23), false)
-
-func _draw_health_bar(fighter: ExecutiveFighter, rect: Rect2, from_left: bool) -> void:
-	draw_rect(rect, Color(0.02, 0.025, 0.05, 0.94))
-	var ratio := float(fighter.health) / float(fighter.definition.max_health)
-	var width := (rect.size.x - 6.0) * ratio
-	var bar_rect := Rect2(rect.position.x + 3, rect.position.y + 3, width, rect.size.y - 6)
-	if not from_left:
-		bar_rect.position.x = rect.end.x - 3.0 - width
-	var bar_color := Color(0.23, 0.84, 0.65).lerp(Color(0.97, 0.32, 0.25), 1.0 - ratio)
-	draw_rect(bar_rect, bar_color)
-	draw_rect(Rect2(rect.position.x, rect.position.y, rect.size.x, 2), Color(1, 1, 1, 0.18))
-
-func _draw_lower_panels() -> void:
-	draw_rect(Rect2(0, 632, 1280, 88), Color(0.025, 0.035, 0.07, 0.89))
-	draw_rect(Rect2(0, 632, 1280, 2), Color(0.91, 0.68, 0.32, 0.55))
-	if fighters.size() != 2:
-		return
-	_draw_move_card(fighters[0], 35, true)
-	_draw_move_card(fighters[1], 1245, false)
-	var font := ThemeDB.fallback_font
-	draw_string(font, Vector2(390, 660), "P1  " + (GAMEPAD_HELP if _has_gamepad(0) else "A / D MOVE   W JUMP   S DUCK   F STRIKE   G SPECIAL"), HORIZONTAL_ALIGNMENT_CENTER, 500, 10, Color(0.82, 0.87, 0.95))
-	var player_two_controls := "P2  " + (GAMEPAD_HELP if _has_gamepad(1) else "← / → MOVE   ↑ JUMP   ↓ DUCK   K STRIKE   L SPECIAL")
-	if cpu_enabled:
-		player_two_controls = "CPU OPPONENT  ·  V / R3 IN CHARACTER SELECT FOR LOCAL VS"
-	draw_string(font, Vector2(315, 682), player_two_controls, HORIZONTAL_ALIGNMENT_CENTER, 650, 10, Color(0.82, 0.87, 0.95))
-	draw_string(font, Vector2(390, 704), "A satirical cabinet brawler. Keep it civil. Keep it moving.", HORIZONTAL_ALIGNMENT_CENTER, 500, 9, Color(0.48, 0.58, 0.72))
 
 func _has_gamepad(player_index: int) -> bool:
 	return Input.get_connected_joypads().has(player_index)
@@ -597,17 +634,6 @@ func _special_key(player: int) -> String:
 		if event is InputEventKey:
 			return OS.get_keycode_string(event.physical_keycode)
 	return ""
-
-func _draw_move_card(fighter: ExecutiveFighter, x: float, is_left: bool) -> void:
-	var move := fighter.definition.special_move
-	var align := HORIZONTAL_ALIGNMENT_LEFT if is_left else HORIZONTAL_ALIGNMENT_RIGHT
-	var start_x := x if is_left else x - 250.0
-	var font := ThemeDB.fallback_font
-	draw_string(font, Vector2(start_x, 661), move.display_name if move != null else "SIGNATURE MOVE", align, 250, 14, fighter.definition.accent_color)
-	var hint := _special_key(fighter.player_number)
-	if _has_gamepad(fighter.player_number - 1) and not (fighter.player_number == 2 and cpu_enabled):
-		hint = "Y"
-	draw_string(font, Vector2(start_x, 684), "SPECIAL  [%s]" % hint, align, 250, 10, Color(0.79, 0.85, 0.95))
 
 func _draw_center_label(text: String, baseline: float, size: int, color: Color, scale: float) -> void:
 	var font := ThemeDB.fallback_font

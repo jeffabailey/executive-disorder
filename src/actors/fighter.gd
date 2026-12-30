@@ -20,6 +20,9 @@ const SPRITE_SCALE := 0.5
 const WALK_CYCLE: Array[Pose] = [Pose.WALK_1, Pose.WALK_2, Pose.WALK_3, Pose.WALK_2]
 const WIN_POSE_SECONDS := 0.9
 const FALL_SECONDS := 0.3
+## A fighter on the floor slides this far from the screen edge, to stay in view.
+const DOWN_MARGIN := 190.0
+const DOWN_SLIDE_SPEED := 400.0
 const INTRO_SECONDS := 1.3
 const HEAVY_HIT_DAMAGE := 12
 const TIRED_HEALTH := 0.3
@@ -117,6 +120,8 @@ func rest(delta: float) -> void:
 		celebration_time += delta
 	if health <= 0:
 		_down_time += delta
+		var clear_x := clampf(position.x, DOWN_MARGIN, 1280.0 - DOWN_MARGIN)
+		position.x = move_toward(position.x, clear_x, DOWN_SLIDE_SPEED * delta)
 	_fall(delta)
 	_update_projectiles(delta, null)
 	queue_redraw()
@@ -230,20 +235,7 @@ func _update_projectiles(delta: float, opponent: ExecutiveFighter) -> void:
 			_effects[i] = effect
 
 func _make_tone(tint: Color) -> AudioStreamWAV:
-	var stream := AudioStreamWAV.new()
-	stream.format = AudioStreamWAV.FORMAT_16_BITS
-	stream.mix_rate = 22050
-	var samples := 2646
-	var pcm := PackedByteArray()
-	pcm.resize(samples * 2)
-	var base_frequency := 380.0 + tint.r * 210.0 + tint.b * 80.0
-	for i in range(samples):
-		var t := float(i) / 22050.0
-		var envelope := (1.0 - float(i) / samples) * minf(1.0, t * 90.0)
-		var wave := sin(TAU * base_frequency * t) * 0.55 + sin(TAU * base_frequency * 1.49 * t) * 0.2
-		pcm.encode_s16(i * 2, int(clampf(wave * envelope * 26000.0, -32767.0, 32767.0)))
-	stream.data = pcm
-	return stream
+	return Tone.make(380.0 + tint.r * 210.0 + tint.b * 80.0)
 
 func _draw() -> void:
 	if definition == null:
