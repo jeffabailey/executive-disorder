@@ -21,6 +21,7 @@ func _run_checks() -> void:
 	_check_art_stage(stages, &"mar_a_lago")
 	_check_parallax_coverage(stages)
 	await _check_opening_flow()
+	await _check_gamepad_flow()
 	var by_id: Dictionary = {}
 	for fighter in fighters:
 		by_id[fighter.fighter_id] = fighter
@@ -127,6 +128,110 @@ func _check_opening_flow() -> void:
 	_check(game.screen == MatchController.Screen.MATCH, "Cancel must return to a match in progress.")
 	await process_frame
 	game.free()
+
+## Plays from the title to a rematch with joypad events only.
+func _check_gamepad_flow() -> void:
+	var game := (load("res://scenes/main.tscn") as PackedScene).instantiate() as MatchController
+	get_root().add_child(game)
+	game.set_process(false)
+	_tap_pad(game, 0, JOY_BUTTON_A)
+	_tap_pad(game, 0, JOY_BUTTON_START)
+	_check(game.screen == MatchController.Screen.SELECT, "A and Start must open character select.")
+	var picks := game.selected_roster_indices.duplicate()
+	_tap_pad(game, 0, JOY_BUTTON_DPAD_RIGHT)
+	_check(game.selected_roster_indices[0] != picks[0] and game.selected_roster_indices[1] == picks[1], "The D-pad must change the player's fighter.")
+	_tap_pad(game, 0, JOY_BUTTON_DPAD_LEFT)
+	_tap_pad(game, 0, JOY_BUTTON_DPAD_DOWN)
+	_check(game.selected_roster_indices[0] == picks[0] and game.selected_roster_indices[1] != picks[1], "A solo player must pick the CPU opponent with the D-pad.")
+	_tap_pad(game, 0, JOY_BUTTON_DPAD_UP)
+	_tap_pad(game, 0, JOY_BUTTON_RIGHT_STICK)
+	_check(not game.cpu_enabled, "The right stick click must select local versus.")
+	_tap_pad(game, 0, JOY_BUTTON_DPAD_DOWN)
+	_check(game.selected_roster_indices == picks, "Player one must not change player two's fighter in local versus.")
+	_tap_pad(game, 0, JOY_BUTTON_A)
+	_check(game.screen == MatchController.Screen.VERSUS, "A must confirm the fighters.")
+	_pad_button(0, JOY_BUTTON_A, true)
+	game._process(0.01)
+	game._process(0.01)
+	_check(game.screen == MatchController.Screen.MATCH and game.fighters[0].grounded, "A held confirm button must not make the fighter jump.")
+	_pad_button(0, JOY_BUTTON_A, false)
+	game._process(0.01)
+	for slot in range(2):
+		_check_pad_fighter(game, slot)
+	game._finish_round(0)
+	_tap_pad(game, 0, JOY_BUTTON_A)
+	_check(game.round_finished, "A must not skip the round result.")
+	_tap_pad(game, 1, JOY_BUTTON_START)
+	_check(game.round_number == 2 and not game.round_finished, "Start must begin the next round.")
+	game._finish_round(0)
+	_tap_pad(game, 0, JOY_BUTTON_START)
+	_check(game.round_number == 1 and game.round_wins == [0, 0] and not game.match_over, "Start must begin a rematch after the match.")
+	_pad_stick(0, JOY_AXIS_LEFT_X, 1.0)
+	_pad_button(0, JOY_BUTTON_B, true)
+	_tap_pad(game, 0, JOY_BUTTON_BACK)
+	_check(game.screen == MatchController.Screen.SELECT, "Back must open character select.")
+	_check(game.selected_roster_indices == picks, "A stick held from the match must not change the fighter.")
+	_pad_stick(0, JOY_AXIS_LEFT_X, 0.0)
+	_pad_button(0, JOY_BUTTON_B, false)
+	game._process(0.01)
+	_tap_pad(game, 0, JOY_BUTTON_B)
+	_check(game.screen == MatchController.Screen.MATCH, "B must return to the match.")
+	await process_frame
+	game.free()
+
+func _check_pad_fighter(game: MatchController, slot: int) -> void:
+	var fighter := game.fighters[slot]
+	_disable_audio(fighter)
+	var label := "Player %d" % (slot + 1)
+	var away := -fighter.facing
+	var start := fighter.position.x
+	_pad_stick(slot, JOY_AXIS_LEFT_X, away)
+	game._process(0.02)
+	_check((fighter.position.x - start) * away > 0.0, label + " must walk with the left stick.")
+	_pad_stick(slot, JOY_AXIS_LEFT_Y, 0.35)
+	game._process(0.01)
+	_check(not fighter.crouching, label + " must not duck on a slight stick tilt.")
+	_pad_stick(slot, JOY_AXIS_LEFT_Y, 1.0)
+	game._process(0.01)
+	_check(fighter.crouching and fighter.blocking, label + " must block with the stick held down and away.")
+	_pad_stick(slot, JOY_AXIS_LEFT_X, 0.0)
+	_pad_stick(slot, JOY_AXIS_LEFT_Y, 0.0)
+	_tap_pad(game, slot, JOY_BUTTON_X)
+	_check(fighter.attack_time > 0.0, label + " must strike with X.")
+	fighter.attack_time = 0.0
+	fighter.attack_cooldown = 0.0
+	_tap_pad(game, slot, JOY_BUTTON_Y)
+	_check(fighter.special_cooldown > 0.0, label + " must use the signature move with Y.")
+	fighter.attack_time = 0.0
+	fighter.hurt_time = 0.0
+	_pad_stick(slot, JOY_AXIS_LEFT_Y, -1.0)
+	game._process(0.01)
+	_check(not fighter.grounded, label + " must jump with the stick held up.")
+	_pad_stick(slot, JOY_AXIS_LEFT_Y, 0.0)
+	game._process(1.5)
+	game._process(1.5)
+
+func _pad_button(device: int, button: JoyButton, pressed: bool) -> void:
+	var event := InputEventJoypadButton.new()
+	event.device = device
+	event.button_index = button
+	event.pressed = pressed
+	Input.parse_input_event(event)
+	Input.flush_buffered_events()
+
+func _pad_stick(device: int, axis: JoyAxis, value: float) -> void:
+	var event := InputEventJoypadMotion.new()
+	event.device = device
+	event.axis = axis
+	event.axis_value = value
+	Input.parse_input_event(event)
+	Input.flush_buffered_events()
+
+func _tap_pad(game: MatchController, device: int, button: JoyButton) -> void:
+	_pad_button(device, button, true)
+	game._process(0.01)
+	_pad_button(device, button, false)
+	game._process(0.01)
 
 func _tap(game: MatchController, action: String) -> void:
 	Input.action_press(action)
@@ -246,7 +351,7 @@ func _check_special_behaviors(obama: FighterDefinition, trump: FighterDefinition
 	controller._register_controls()
 	_check(InputMap.has_action("ed_p1_attack") and InputMap.action_get_events("ed_p1_attack").size() >= 2, "Player one must have keyboard and gamepad attack inputs.")
 	_check(InputMap.has_action("ed_p2_special") and InputMap.action_get_events("ed_p2_special").size() >= 2, "Player two must have keyboard and gamepad special inputs.")
-	_check(InputMap.action_get_events("ed_confirm").size() == 3, "Selection confirmation must accept Enter and both gamepads.")
+	_check(InputMap.action_get_events("ed_confirm").size() == 5, "Selection confirmation must accept Enter, and A or Start on both gamepads.")
 	Input.action_press("ed_p1_right")
 	_check(controller._read_player_one().direction > 0.0, "Player movement must read the shared keyboard and gamepad action map.")
 	Input.action_release("ed_p1_right")

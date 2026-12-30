@@ -4,7 +4,11 @@ extends Node2D
 const Fighter = preload("res://src/actors/fighter.gd")
 const Catalog = preload("res://src/data/content_catalog.gd")
 const VersusLabel = preload("res://content/title/versus.png")
+const GAMEPAD_HELP := "STICK / D-PAD MOVE   A JUMP   B DUCK   X STRIKE   Y SPECIAL"
 const VERSUS_SECONDS := 2.6
+const WALK_DEADZONE := 0.2
+## The stick must tilt this far to count as a press, so walking does not duck or jump.
+const PRESS_DEADZONE := 0.5
 
 enum Screen { TITLE, SELECT, VERSUS, MATCH }
 
@@ -56,7 +60,7 @@ func _process(delta: float) -> void:
 	elapsed += delta
 	match screen:
 		Screen.TITLE:
-			if _edge_action("ed_confirm", "confirm_selection"):
+			if _edge_action("ed_confirm"):
 				title.confirm()
 			else:
 				title.step(delta)
@@ -64,10 +68,10 @@ func _process(delta: float) -> void:
 			_process_selection()
 		Screen.VERSUS:
 			versus_time = maxf(0.0, versus_time - delta)
-			if versus_time <= 0.0 or _edge_action("ed_confirm", "confirm_selection"):
+			if versus_time <= 0.0 or _edge_action("ed_confirm"):
 				begin_match()
 		Screen.MATCH:
-			if _edge_action("ed_open_select", "select_screen"):
+			if _edge_action("ed_open_select"):
 				_open_selection(Screen.MATCH)
 			else:
 				_process_match(delta)
@@ -80,6 +84,7 @@ func begin_match() -> void:
 
 func _show_screen(next: Screen) -> void:
 	screen = next
+	_ignore_held_buttons()
 	if title != null:
 		title.visible = screen == Screen.TITLE
 	for fighter in fighters:
@@ -100,8 +105,11 @@ func _process_match(delta: float) -> void:
 		_load_stage((stage_index + 1) % stages.size())
 	if _edge(KEY_R, "reset"):
 		_reset_match()
-	if round_finished and not match_over and _edge(KEY_ENTER, "next_round"):
-		_start_next_round()
+	if _edge_action("ed_advance") and round_finished:
+		if match_over:
+			_reset_match()
+		else:
+			_start_next_round()
 	if fighters.size() == 2 and not round_finished:
 		var p1 := _read_player_one()
 		var p2 := _read_player_two()
@@ -133,17 +141,17 @@ func _draw_match() -> void:
 	if not winner_text.is_empty():
 		draw_rect(Rect2(0, 0, 1280, 720), Color(0.015, 0.025, 0.06, 0.48))
 		_draw_center_label(winner_text, 345, 36, Color(1, 0.84, 0.49), 1.0)
-		var prompt := "PRESS R TO RUN IT BACK" if match_over else "PRESS ENTER FOR NEXT ROUND     R REMATCH"
+		var prompt := "PRESS ENTER OR START TO RUN IT BACK" if match_over else "PRESS ENTER OR START FOR NEXT ROUND"
 		_draw_center_label(prompt, 395, 16, Color(0.9, 0.93, 1), 1.0)
 
 func _read_player_one() -> Dictionary:
 	var direction := Input.get_axis("ed_p1_left", "ed_p1_right")
 	return {
 		"direction": direction,
-		"jump": _edge_action("ed_p1_jump", "p1_jump"),
+		"jump": _edge_action("ed_p1_jump"),
 		"duck": Input.is_action_pressed("ed_p1_duck"),
-		"attack": _edge_action("ed_p1_attack", "p1_attack"),
-		"special": _edge_action("ed_p1_special", "p1_special"),
+		"attack": _edge_action("ed_p1_attack"),
+		"special": _edge_action("ed_p1_special"),
 	}
 
 func _read_player_two() -> Dictionary:
@@ -152,10 +160,10 @@ func _read_player_two() -> Dictionary:
 	var direction := Input.get_axis("ed_p2_left", "ed_p2_right")
 	return {
 		"direction": direction,
-		"jump": _edge_action("ed_p2_jump", "p2_jump"),
+		"jump": _edge_action("ed_p2_jump"),
 		"duck": Input.is_action_pressed("ed_p2_duck"),
-		"attack": _edge_action("ed_p2_attack", "p2_attack"),
-		"special": _edge_action("ed_p2_special", "p2_special"),
+		"attack": _edge_action("ed_p2_attack"),
+		"special": _edge_action("ed_p2_special"),
 	}
 
 func _register_controls() -> void:
@@ -168,10 +176,21 @@ func _register_controls() -> void:
 	_add_menu_action("ed_open_select", KEY_C, 0, JOY_BUTTON_BACK)
 	_add_menu_action("ed_open_select", KEY_C, 1, JOY_BUTTON_BACK)
 	_add_menu_action("ed_toggle_mode", KEY_V, 0, JOY_BUTTON_RIGHT_STICK)
-	_add_menu_action("ed_confirm", KEY_ENTER, 0, JOY_BUTTON_START)
-	_add_menu_action("ed_confirm", KEY_ENTER, 1, JOY_BUTTON_START)
-	_add_menu_action("ed_cancel", KEY_ESCAPE, 0, JOY_BUTTON_B)
-	_add_menu_action("ed_cancel", KEY_ESCAPE, 1, JOY_BUTTON_B)
+	for device in range(2):
+		_add_menu_action("ed_confirm", KEY_ENTER, device, JOY_BUTTON_START)
+		_add_joy_button("ed_confirm", device, JOY_BUTTON_A)
+		_add_menu_action("ed_cancel", KEY_ESCAPE, device, JOY_BUTTON_B)
+		# Start only: a player still mashing A must not skip the round result.
+		_add_menu_action("ed_advance", KEY_ENTER, device, JOY_BUTTON_START)
+		var select_prefix := "ed_p%d_select_" % (device + 1)
+		_add_joy_button(select_prefix + "prev", device, JOY_BUTTON_DPAD_LEFT)
+		_add_joy_button(select_prefix + "next", device, JOY_BUTTON_DPAD_RIGHT)
+		_add_joy_axis(select_prefix + "prev", device, JOY_AXIS_LEFT_X, -1.0)
+		_add_joy_axis(select_prefix + "next", device, JOY_AXIS_LEFT_X, 1.0)
+	_add_joy_button("ed_opponent_prev", 0, JOY_BUTTON_DPAD_UP)
+	_add_joy_button("ed_opponent_next", 0, JOY_BUTTON_DPAD_DOWN)
+	_add_joy_axis("ed_opponent_prev", 0, JOY_AXIS_LEFT_Y, -1.0)
+	_add_joy_axis("ed_opponent_next", 0, JOY_AXIS_LEFT_Y, 1.0)
 
 func _register_player_controls(player: int, device: int, left: Key, right: Key, jump: Key, duck: Key, attack: Key, special: Key) -> void:
 	var action_prefix := "ed_p%d_" % player
@@ -185,6 +204,8 @@ func _register_player_controls(player: int, device: int, left: Key, right: Key, 
 	_add_joy_button(action_prefix + "right", device, JOY_BUTTON_DPAD_RIGHT)
 	_add_joy_button(action_prefix + "jump", device, JOY_BUTTON_DPAD_UP)
 	_add_joy_button(action_prefix + "duck", device, JOY_BUTTON_DPAD_DOWN)
+	_add_joy_axis(action_prefix + "jump", device, JOY_AXIS_LEFT_Y, -1.0)
+	_add_joy_axis(action_prefix + "duck", device, JOY_AXIS_LEFT_Y, 1.0)
 
 func _add_button_action(action: String, keycode: Key, device: int, joy_button: JoyButton) -> void:
 	_ensure_action(action)
@@ -194,10 +215,14 @@ func _add_button_action(action: String, keycode: Key, device: int, joy_button: J
 	_add_joy_button(action, device, joy_button)
 
 func _add_axis_action(action: String, keycode: Key, device: int, joy_axis: JoyAxis, axis_value: float) -> void:
-	_ensure_action(action)
+	_ensure_action(action, WALK_DEADZONE)
 	var key_event := InputEventKey.new()
 	key_event.physical_keycode = keycode
 	_add_event_if_missing(action, key_event)
+	_add_joy_axis(action, device, joy_axis, axis_value)
+
+func _add_joy_axis(action: String, device: int, joy_axis: JoyAxis, axis_value: float) -> void:
+	_ensure_action(action)
 	var motion := InputEventJoypadMotion.new()
 	motion.device = device
 	motion.axis = joy_axis
@@ -214,9 +239,9 @@ func _add_joy_button(action: String, device: int, joy_button: JoyButton) -> void
 	event.button_index = joy_button
 	_add_event_if_missing(action, event)
 
-func _ensure_action(action: String) -> void:
+func _ensure_action(action: String, deadzone: float = PRESS_DEADZONE) -> void:
 	if not InputMap.has_action(action):
-		InputMap.add_action(action, 0.2)
+		InputMap.add_action(action, deadzone)
 
 func _add_event_if_missing(action: String, event: InputEvent) -> void:
 	for existing in InputMap.action_get_events(action):
@@ -235,11 +260,17 @@ func _input_events_match(first: InputEvent, second: InputEvent) -> bool:
 		return first.device == second.device and first.axis == second.axis and is_equal_approx(first.axis_value, second.axis_value)
 	return first.as_text() == second.as_text()
 
-func _edge_action(action: String, slot: String) -> bool:
+func _edge_action(action: String) -> bool:
 	var down := Input.is_action_pressed(action)
-	var was_down: bool = _key_was_down.get(slot, false)
-	_key_was_down[slot] = down
+	var was_down: bool = _key_was_down.get(action, false)
+	_key_was_down[action] = down
 	return down and not was_down
+
+## A button held across a change of screen or round must not act again there.
+func _ignore_held_buttons() -> void:
+	for action in InputMap.get_actions():
+		if action.begins_with("ed_"):
+			_key_was_down[String(action)] = Input.is_action_pressed(action)
 
 func _read_cpu_opponent() -> Dictionary:
 	if fighters.size() < 2 or fighters[1].intro_time > 0.0:
@@ -317,7 +348,7 @@ func _reset_match() -> void:
 	round_seconds = 99.0
 	announcer_text = "FIGHT!"
 	announcer_time = 1.4
-	_key_was_down.clear()
+	_ignore_held_buttons()
 	_spawn_fighters()
 
 func _start_next_round() -> void:
@@ -327,7 +358,7 @@ func _start_next_round() -> void:
 	round_seconds = 99.0
 	announcer_text = "ROUND %02d!" % round_number
 	announcer_time = 1.4
-	_key_was_down.clear()
+	_ignore_held_buttons()
 	_spawn_fighters()
 
 func _finish_round(winner_index: int) -> void:
@@ -380,17 +411,20 @@ func _resolve_grounded_spacing() -> void:
 func _process_selection() -> void:
 	if roster.is_empty():
 		return
-	if _edge_action("ed_p1_select_prev", "p1_select_left"):
+	if _edge_action("ed_p1_select_prev"):
 		_cycle_selection(0, -1)
-	if _edge_action("ed_p1_select_next", "p1_select_right"):
+	if _edge_action("ed_p1_select_next"):
 		_cycle_selection(0, 1)
-	if _edge_action("ed_p2_select_prev", "p2_select_left"):
+	if _edge_action("ed_p2_select_prev"):
 		_cycle_selection(1, -1)
-	if _edge_action("ed_p2_select_next", "p2_select_right"):
+	if _edge_action("ed_p2_select_next"):
 		_cycle_selection(1, 1)
-	if _edge_action("ed_toggle_mode", "match_mode"):
+	var opponent_step := int(_edge_action("ed_opponent_next")) - int(_edge_action("ed_opponent_prev"))
+	if cpu_enabled and opponent_step != 0:
+		_cycle_selection(1, opponent_step)
+	if _edge_action("ed_toggle_mode"):
 		cpu_enabled = not cpu_enabled
-	if _edge_action("ed_confirm", "confirm_selection"):
+	if _edge_action("ed_confirm"):
 		var first := _selected_profile(0)
 		if first != null and first.home_stage != null:
 			var home_stage_index := stages.find(first.home_stage)
@@ -398,7 +432,7 @@ func _process_selection() -> void:
 				_load_stage(home_stage_index)
 		versus_time = VERSUS_SECONDS
 		_show_screen(Screen.VERSUS)
-	elif _edge_action("ed_cancel", "cancel_selection"):
+	elif _edge_action("ed_cancel"):
 		if selection_backup_indices.size() == 2:
 			selected_roster_indices = selection_backup_indices.duplicate()
 		if select_return_screen == Screen.TITLE:
@@ -434,8 +468,14 @@ func _draw_selection_screen() -> void:
 		draw_string(font, Vector2(card_x + 28, 460), "HOME STAGE  ·  %s" % profile.home_stage.display_name if profile.home_stage != null else "HOME STAGE  ·  TBD", HORIZONTAL_ALIGNMENT_LEFT, 270, 10, Color(0.78, 0.84, 0.94))
 		draw_string(font, Vector2(card_x + 28, 486), "← / →  %d OF %d" % [selected_roster_indices[player_index] + 1, roster.size()], HORIZONTAL_ALIGNMENT_LEFT, 270, 10, Color(0.57, 0.68, 0.83))
 		_draw_roster_portrait(profile, Vector2(card_x + 350, 370))
-	_draw_center_label("P1  Q / E                   P2  U / O", 553, 13, Color(0.9, 0.93, 0.98), 1.0)
-	_draw_center_label("V / R3  %s       START  FIGHT       B / ESC  RETURN" % ("CPU" if cpu_enabled else "LOCAL VS"), 595, 13, Color(0.9, 0.93, 0.98), 1.0)
+	var first_keys := "D-PAD  ← / →" if _has_gamepad(0) else "Q / E"
+	var second_keys := "U / O"
+	if _has_gamepad(1):
+		second_keys = "D-PAD  ← / →"
+	elif cpu_enabled and _has_gamepad(0):
+		second_keys = "D-PAD  ↑ / ↓"
+	_draw_center_label("P1  %s                   %s  %s" % [first_keys, "CPU" if cpu_enabled else "P2", second_keys], 553, 13, Color(0.9, 0.93, 0.98), 1.0)
+	_draw_center_label("V / R3  %s       ENTER / START  FIGHT       B / ESC  RETURN" % ("CPU" if cpu_enabled else "LOCAL VS"), 595, 13, Color(0.9, 0.93, 0.98), 1.0)
 	_draw_center_label("%d EXECUTIVES IN THE ROSTER" % roster.size(), 641, 10, Color(0.56, 0.68, 0.84), 1.0)
 
 func _draw_versus_screen() -> void:
@@ -501,7 +541,7 @@ func _draw_header() -> void:
 	draw_string(font, Vector2(610, 62), timer, HORIZONTAL_ALIGNMENT_CENTER, 60, 30, Color(1, 0.92, 0.72))
 	draw_string(font, Vector2(585, 84), "ROUND %02d" % round_number, HORIZONTAL_ALIGNMENT_CENTER, 110, 10, Color(0.6, 0.7, 0.85))
 	draw_string(font, Vector2(1062, 38), "F1  CHANGE ARENA", HORIZONTAL_ALIGNMENT_RIGHT, 180, 11, Color(0.73, 0.81, 0.92))
-	draw_string(font, Vector2(1062, 57), "R  REMATCH    C  FIGHTERS", HORIZONTAL_ALIGNMENT_RIGHT, 180, 11, Color(0.73, 0.81, 0.92))
+	draw_string(font, Vector2(1062, 57), "R  REMATCH    C / BACK  FIGHTERS", HORIZONTAL_ALIGNMENT_RIGHT, 180, 11, Color(0.73, 0.81, 0.92))
 	if backdrop.definition != null:
 		draw_string(font, Vector2(640, 107), backdrop.definition.display_name, HORIZONTAL_ALIGNMENT_CENTER, 340, 10, Color(0.96, 0.75, 0.41))
 
@@ -541,10 +581,15 @@ func _draw_lower_panels() -> void:
 	_draw_move_card(fighters[0], 35, true)
 	_draw_move_card(fighters[1], 1245, false)
 	var font := ThemeDB.fallback_font
-	draw_string(font, Vector2(390, 660), "P1  A / D MOVE   W JUMP   S DUCK   F STRIKE   G SPECIAL", HORIZONTAL_ALIGNMENT_CENTER, 500, 10, Color(0.82, 0.87, 0.95))
-	var player_two_controls := "CPU OPPONENT  ·  V IN CHARACTER SELECT FOR LOCAL VS" if cpu_enabled else "P2  ← / → MOVE   ↑ JUMP   ↓ DUCK   K STRIKE   L SPECIAL"
+	draw_string(font, Vector2(390, 660), "P1  " + (GAMEPAD_HELP if _has_gamepad(0) else "A / D MOVE   W JUMP   S DUCK   F STRIKE   G SPECIAL"), HORIZONTAL_ALIGNMENT_CENTER, 500, 10, Color(0.82, 0.87, 0.95))
+	var player_two_controls := "P2  " + (GAMEPAD_HELP if _has_gamepad(1) else "← / → MOVE   ↑ JUMP   ↓ DUCK   K STRIKE   L SPECIAL")
+	if cpu_enabled:
+		player_two_controls = "CPU OPPONENT  ·  V / R3 IN CHARACTER SELECT FOR LOCAL VS"
 	draw_string(font, Vector2(315, 682), player_two_controls, HORIZONTAL_ALIGNMENT_CENTER, 650, 10, Color(0.82, 0.87, 0.95))
 	draw_string(font, Vector2(390, 704), "A satirical cabinet brawler. Keep it civil. Keep it moving.", HORIZONTAL_ALIGNMENT_CENTER, 500, 9, Color(0.48, 0.58, 0.72))
+
+func _has_gamepad(player_index: int) -> bool:
+	return Input.get_connected_joypads().has(player_index)
 
 func _draw_move_card(fighter: ExecutiveFighter, x: float, is_left: bool) -> void:
 	var move := fighter.definition.special_move
@@ -553,6 +598,8 @@ func _draw_move_card(fighter: ExecutiveFighter, x: float, is_left: bool) -> void
 	var font := ThemeDB.fallback_font
 	draw_string(font, Vector2(start_x, 661), move.display_name if move != null else "SIGNATURE MOVE", align, 250, 14, fighter.definition.accent_color)
 	var hint := move.input_hint if move != null else ("G" if fighter.player_number == 1 else "L")
+	if _has_gamepad(fighter.player_number - 1) and not (fighter.player_number == 2 and cpu_enabled):
+		hint = "Y"
 	draw_string(font, Vector2(start_x, 684), "SPECIAL  [%s]" % hint, align, 250, 10, Color(0.79, 0.85, 0.95))
 
 func _draw_center_label(text: String, baseline: float, size: int, color: Color, scale: float) -> void:

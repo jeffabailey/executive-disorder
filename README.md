@@ -24,9 +24,28 @@ godot --path .
 
 The game opens with an arcade-style sequence: a street face-off, a camera climb, and the title screen. It repeats until you start. Press Enter (or Start) to skip to the title, and again to open character select. Enter confirms the fighters and shows the versus screen; press it again to skip that. Escape goes back to the title, or to the match if you opened character select during one. F1 changes the arena. R starts a rematch.
 The match starts against the CPU. Press V in character select to switch to local two-player mode.
-Matches are best of three rounds. Enter starts the next round; the timer awards the round to the fighter with more health, or a draw when health is tied.
+Matches are best of three rounds. Enter starts the next round, or a rematch after the match; the timer awards the round to the fighter with more health, or a draw when health is tied.
 
-Two gamepads use the same mappings as the player slots: controller 0 for Player 1 and controller 1 for Player 2. Left stick or D-pad moves; A jumps, B ducks or cancels, X strikes, and Y uses the signature move. Shoulder buttons cycle fighters; Start confirms the selection. Back opens character select; Player 1's right stick click toggles CPU versus local mode.
+### Game controllers
+
+Connect a controller before or during play; there is nothing to set up. Controller 0 is Player 1 and controller 1 is Player 2. The keyboard stays active, so one controller and the keyboard can play local versus. The prompts show controller buttons for each player who has one connected. Button names follow the Xbox layout.
+
+| Action | Controller |
+| --- | --- |
+| Move | Left stick or D-pad |
+| Jump | A, or stick / D-pad up |
+| Duck / block | B, or stick / D-pad down; hold away from opponent to block |
+| Strike | X |
+| Signature move | Y |
+| Start, confirm fighters, skip | A or Start |
+| Next round, rematch | Start |
+| Choose fighter | D-pad, stick, or shoulder buttons, left / right |
+| Choose the CPU opponent | Player 1: D-pad or stick, up / down |
+| Character select | Back |
+| Return from character select | B |
+| CPU / local versus | Player 1: right stick click in character select |
+
+F1 (change the arena) and R (rematch during a match) are keyboard only.
 
 ## Add content
 
