@@ -5,6 +5,10 @@ extends Resource
 @export var fighter_id: StringName = &"fighter"
 @export var display_name: String = "New Fighter"
 @export var title: String = "THE PEOPLE'S CHAMPION"
+## Optional pixel art: a 4x4 sheet of 480x420 cells in ExecutiveFighter.Pose
+## order, facing right. Without it the fighter is drawn from the palette below.
+@export var sprite_sheet: Texture2D
+@export var portrait: Texture2D
 @export var suit_color: Color = Color(0.12, 0.2, 0.34)
 @export var accent_color: Color = Color(0.25, 0.72, 0.95)
 @export var skin_color: Color = Color(0.7, 0.45, 0.32)

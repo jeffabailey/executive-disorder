@@ -37,6 +37,8 @@ func _run_checks() -> void:
 		_check(by_id[&"trump"].home_stage.stage_id == &"mar_a_lago", "Trump's home stage must be Mar-a-Lago.")
 		_check(by_id[&"obama"].hair_style == "close_crop" and by_id[&"trump"].hair_style == "swept", "The starter fighters must use distinct reusable art profiles.")
 		_check(by_id[&"obama"].tie_color != by_id[&"trump"].tie_color, "The starter fighters must have distinct costume palettes.")
+		_check_fighter_art(by_id[&"obama"])
+		_check_fighter_art(by_id[&"trump"])
 		_check_special_behaviors(by_id[&"obama"], by_id[&"trump"])
 	quit(1 if failed else 0)
 
@@ -140,6 +142,53 @@ func _check_parallax_coverage(stages: Array[StageDefinition]) -> void:
 			var left := layer.position.x + absf(layer.parallax_shift)
 			var right := layer.position.x + layer.texture.get_width() * layer.scale.x - absf(layer.parallax_shift)
 			_check(left <= 0.0 and right >= 1280.0, "Parallax must not uncover the edge of a %s layer." % stage.stage_id)
+
+func _check_fighter_art(profile: FighterDefinition) -> void:
+	_check(profile.portrait != null, "%s needs a portrait." % profile.display_name)
+	_check(profile.sprite_sheet != null, "%s needs a sprite sheet." % profile.display_name)
+	if profile.sprite_sheet == null:
+		return
+	var cell := Vector2i(ExecutiveFighter.CELL_SIZE)
+	var rows := ceili(float(ExecutiveFighter.Pose.size()) / ExecutiveFighter.SHEET_COLUMNS)
+	_check(Vector2i(profile.sprite_sheet.get_size()) == Vector2i(cell.x * ExecutiveFighter.SHEET_COLUMNS, cell.y * rows), "%s's sheet must hold one cell for each pose." % profile.display_name)
+	var image := profile.sprite_sheet.get_image()
+	for pose in ExecutiveFighter.Pose.values():
+		var origin := Vector2i(pose % ExecutiveFighter.SHEET_COLUMNS, pose / ExecutiveFighter.SHEET_COLUMNS) * cell
+		_check(not image.get_region(Rect2i(origin, cell)).is_invisible(), "%s's pose %d must have art." % [profile.display_name, pose])
+	_check_poses(profile)
+
+func _check_poses(profile: FighterDefinition) -> void:
+	var actor := FighterActor.new() as ExecutiveFighter
+	get_root().add_child(actor)
+	actor.setup(profile, 1, Vector2(400, 594), 1.0)
+	_disable_audio(actor)
+	var pose := ExecutiveFighter.Pose
+	actor.step(0.016, 1.0, false, false, false, false, null)
+	_check(actor.current_pose() in ExecutiveFighter.WALK_CYCLE, "Moving must show a walk pose.")
+	actor.step(0.016, 0.0, false, true, false, false, null)
+	_check(actor.current_pose() == pose.CROUCH, "Ducking must show the crouch pose.")
+	actor.step(0.016, -1.0, false, true, false, false, null)
+	_check(actor.current_pose() == pose.BLOCK, "Ducking away must show the block pose.")
+	actor.step(0.016, 0.0, false, false, true, false, null)
+	actor.step(0.1, 0.0, false, false, false, false, null)
+	_check(actor.current_pose() == pose.KICK_2, "A strike must show the kick pose.")
+	actor.step(0.5, 0.0, false, false, false, true, null)
+	_check(actor.current_pose() == pose.SPECIAL_1, "A signature move must start with its wind-up.")
+	actor.step(0.2, 0.0, false, false, false, false, null)
+	_check(actor.current_pose() == pose.SPECIAL_2, "A signature move must show its release.")
+	actor.step(0.5, 0.0, true, false, false, false, null)
+	actor.step(0.016, 0.0, true, false, false, false, null)
+	_check(actor.current_pose() == pose.JUMP, "An airborne fighter must show the jump pose.")
+	actor.celebrating = true
+	actor.rest(2.0)
+	_check(actor.grounded and actor.current_pose() == pose.WIN_2, "The winner must land and celebrate.")
+	actor.celebrating = false
+	actor.take_damage(5, 0.0)
+	_check(actor.current_pose() == pose.HURT, "A hit must show the hurt pose.")
+	actor.take_damage(1000, 0.0)
+	actor.rest(1.0)
+	_check(actor.current_pose() == pose.KNOCKED_OUT, "A knocked-out fighter must lie down.")
+	actor.free()
 
 func _check_special_behaviors(obama: FighterDefinition, trump: FighterDefinition) -> void:
 	var arena := Node2D.new()

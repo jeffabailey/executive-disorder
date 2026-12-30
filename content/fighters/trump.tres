@@ -1,14 +1,18 @@
-[gd_resource type="Resource" script_class="FighterDefinition" load_steps=4 format=3]
+[gd_resource type="Resource" script_class="FighterDefinition" load_steps=6 format=3]
 
 [ext_resource type="Script" path="res://src/data/fighter_definition.gd" id="1"]
 [ext_resource type="Resource" path="res://content/moves/maga_attack.tres" id="2"]
 [ext_resource type="Resource" path="res://content/stages/mar_a_lago.tres" id="3"]
+[ext_resource type="Texture2D" path="res://content/fighters/trump/sheet.png" id="4"]
+[ext_resource type="Texture2D" path="res://content/fighters/trump/portrait.png" id="5"]
 
 [resource]
 script = ExtResource("1")
 fighter_id = &"trump"
 display_name = "TRUMP"
 title = "THE DEALMAKER"
+sprite_sheet = ExtResource("4")
+portrait = ExtResource("5")
 suit_color = Color(0.06, 0.1, 0.2, 1)
 accent_color = Color(0.95, 0.21, 0.16, 1)
 skin_color = Color(0.9, 0.61, 0.39, 1)

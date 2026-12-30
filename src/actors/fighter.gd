@@ -6,6 +6,19 @@ extends Node2D
 signal health_changed(fighter: ExecutiveFighter)
 signal knocked_out(fighter: ExecutiveFighter)
 
+## Cell order of FighterDefinition.sprite_sheet, left to right, top to bottom.
+enum Pose {
+	IDLE_1, IDLE_2, WALK_1, WALK_2, WALK_3, JUMP, CROUCH, BLOCK,
+	KICK_1, KICK_2, SPECIAL_1, SPECIAL_2, HURT, KNOCKED_OUT, WIN_1, WIN_2,
+}
+
+const SHEET_COLUMNS := 4
+const CELL_SIZE := Vector2(480, 420)
+const CELL_FEET := Vector2(215, 412)
+const SPRITE_SCALE := 0.5
+const WALK_CYCLE: Array[Pose] = [Pose.WALK_1, Pose.WALK_2, Pose.WALK_3, Pose.WALK_2]
+const WIN_POSE_SECONDS := 0.9
+
 var definition: FighterDefinition
 var player_number := 1
 var facing := 1.0
@@ -23,6 +36,8 @@ var special_cooldown := 0.0
 var hurt_time := 0.0
 var flash_time := 0.0
 var gait_phase := 0.0
+var celebrating := false
+var celebration_time := 0.0
 var _special_sound: AudioStreamPlayer
 var _projectiles: Array[Dictionary] = []
 var _effects: Array[Dictionary] = []
@@ -69,16 +84,56 @@ func step(delta: float, direction: float, jump: bool, duck: bool, attack: bool, 
 			_start_attack(opponent)
 		if special and special_cooldown <= 0.0 and not blocking:
 			_fire_special()
-	if not grounded:
-		velocity_y += 1380.0 * delta
-		position.y += velocity_y * delta
-		if position.y >= floor_y:
-			position.y = floor_y
-			velocity_y = 0.0
-			grounded = true
+	_fall(delta)
 	position.x = clampf(position.x, 60.0, 1220.0)
 	_update_projectiles(delta, opponent)
 	queue_redraw()
+
+## Runs after the round is over: the fighter lands and holds a win or loss pose.
+func rest(delta: float) -> void:
+	attack_time = 0.0
+	special_time = 0.0
+	is_walking = false
+	crouching = false
+	blocking = false
+	hurt_time = maxf(0.0, hurt_time - delta)
+	flash_time = maxf(0.0, flash_time - delta)
+	if celebrating:
+		celebration_time += delta
+	_fall(delta)
+	_update_projectiles(delta, null)
+	queue_redraw()
+
+func current_pose() -> Pose:
+	if hurt_time > 0.0:
+		return Pose.HURT
+	if health <= 0:
+		return Pose.KNOCKED_OUT
+	if celebrating and grounded:
+		return Pose.WIN_1 if celebration_time < WIN_POSE_SECONDS else Pose.WIN_2
+	if special_time > 0.0:
+		return Pose.SPECIAL_1 if special_time > 0.34 else Pose.SPECIAL_2
+	if attack_time > 0.0:
+		return Pose.KICK_2 if attack_time > 0.06 and attack_time < 0.28 else Pose.KICK_1
+	if not grounded:
+		return Pose.JUMP
+	if blocking:
+		return Pose.BLOCK
+	if crouching:
+		return Pose.CROUCH
+	if is_walking:
+		return WALK_CYCLE[int(gait_phase / 1.6) % WALK_CYCLE.size()]
+	return Pose.IDLE_1 if (Time.get_ticks_msec() + player_number * 170) % 760 < 380 else Pose.IDLE_2
+
+func _fall(delta: float) -> void:
+	if grounded:
+		return
+	velocity_y += 1380.0 * delta
+	position.y += velocity_y * delta
+	if position.y >= floor_y:
+		position.y = floor_y
+		velocity_y = 0.0
+		grounded = true
 
 func take_damage(amount: int, knockback: float, is_blocked: bool = false) -> void:
 	if health <= 0:
@@ -158,6 +213,22 @@ func _make_tone(tint: Color) -> AudioStreamWAV:
 func _draw() -> void:
 	if definition == null:
 		return
+	if definition.sprite_sheet != null:
+		_draw_sprite()
+	else:
+		_draw_procedural_body()
+	_draw_move_effects()
+
+func _draw_sprite() -> void:
+	_draw_oval(Rect2(-62, floor_y - position.y - 6.0 if not grounded else -6.0, 124, 13), Color(0, 0, 0, 0.32))
+	var pose := current_pose()
+	var cell := Rect2(Vector2(pose % SHEET_COLUMNS, pose / SHEET_COLUMNS) * CELL_SIZE, CELL_SIZE)
+	var tint := Color(2.4, 2.4, 2.4) if flash_time > 0.0 else Color.WHITE
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2(facing * SPRITE_SCALE, SPRITE_SCALE))
+	draw_texture_rect_region(definition.sprite_sheet, Rect2(-CELL_FEET, CELL_SIZE), cell, tint)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+func _draw_procedural_body() -> void:
 	var squash := 0.78 if crouching else 1.0
 	var bounce := sin(Time.get_ticks_msec() * 0.006 + player_number) * 1.6 if grounded and attack_time <= 0.0 else 0.0
 	var walk_lean := sin(gait_phase) * 0.035 if grounded and attack_time <= 0.0 else 0.0
@@ -236,6 +307,8 @@ func _draw() -> void:
 	draw_circle(Vector2(-18, -96), 3.2, accent)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	_draw_oval(Rect2(-43, -4, 86, 10), Color(accent, 0.18))
+
+func _draw_move_effects() -> void:
 	for projectile in _projectiles:
 		var move: SpecialMoveDefinition = projectile.definition
 		var p := Vector2(projectile.x - position.x, projectile.y - position.y)

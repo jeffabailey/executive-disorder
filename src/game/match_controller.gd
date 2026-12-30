@@ -109,6 +109,9 @@ func _process_match(delta: float) -> void:
 		if not round_finished:
 			fighters[1].step(delta, p2.direction, p2.jump, p2.duck, p2.attack, p2.special, fighters[0])
 			_resolve_grounded_spacing()
+	elif round_finished:
+		for fighter in fighters:
+			fighter.rest(delta)
 	_update_backdrop_focus()
 
 func _draw() -> void:
@@ -335,6 +338,7 @@ func _finish_round(winner_index: int) -> void:
 		winner_text = "ROUND %02d  ·  DRAW" % round_number
 		return
 	var winner := fighters[winner_index]
+	winner.celebrating = true
 	round_wins[winner_index] += 1
 	if round_wins[winner_index] >= 2:
 		match_over = true
@@ -458,6 +462,12 @@ func _draw_versus_screen() -> void:
 		_draw_center_label(backdrop.definition.display_name, 672, 24, Color(1, 0.88, 0.52), 1.0)
 
 func _draw_roster_portrait(profile: FighterDefinition, center: Vector2, show_tag: bool = true) -> void:
+	if profile.portrait != null:
+		var frame := Rect2(center - Vector2(44, 44), Vector2(88, 88))
+		draw_rect(frame, profile.accent_color.darkened(0.55))
+		draw_texture_rect(profile.portrait, frame, false)
+		draw_rect(frame, profile.accent_color, false, 2.0)
+		return
 	draw_circle(center, 46.0, Color(profile.accent_color, 0.12))
 	draw_circle(center, 37.0, Color(0.07, 0.1, 0.18))
 	draw_rect(Rect2(center.x - 26, center.y + 3, 52, 39), profile.suit_color)

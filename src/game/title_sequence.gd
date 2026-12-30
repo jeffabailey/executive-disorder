@@ -25,8 +25,8 @@ const LOGO_SLAM_SECONDS := 0.35
 const STREET_FEET := 2505.0
 const CROWD_TOP := 2208.0
 const FIGHTER_SCALE := 1.75
-const START_X: Array[float] = [370.0, 910.0]
-const CLASH_X: Array[float] = [562.0, 718.0]
+const START_X: Array[float] = [320.0, 960.0]
+const CLASH_X: Array[float] = [456.0, 824.0]
 
 var phase := Phase.FACE_OFF
 var phase_time := 0.0
