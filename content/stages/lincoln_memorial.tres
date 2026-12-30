@@ -1,0 +1,110 @@
+[gd_resource type="Resource" script_class="StageDefinition" load_steps=29 format=3]
+
+[ext_resource type="Script" path="res://src/data/stage_definition.gd" id="1"]
+[ext_resource type="Script" path="res://src/data/stage_layer_definition.gd" id="2"]
+[ext_resource type="Texture2D" path="res://content/stages/lincoln_memorial/plate.png" id="3"]
+[ext_resource type="Texture2D" path="res://content/stages/lincoln_memorial/crowd_1.png" id="4"]
+[ext_resource type="Texture2D" path="res://content/stages/lincoln_memorial/crowd_2.png" id="5"]
+[ext_resource type="Texture2D" path="res://content/stages/lincoln_memorial/crowd_3.png" id="6"]
+[ext_resource type="Texture2D" path="res://content/stages/lincoln_memorial/crowd_4.png" id="7"]
+[ext_resource type="Texture2D" path="res://content/stages/lincoln_memorial/crowd_5.png" id="8"]
+[ext_resource type="Texture2D" path="res://content/stages/lincoln_memorial/crowd_6.png" id="9"]
+[ext_resource type="Texture2D" path="res://content/stages/lincoln_memorial/crowd_7.png" id="10"]
+[ext_resource type="Texture2D" path="res://content/stages/lincoln_memorial/crowd_8.png" id="11"]
+[ext_resource type="Texture2D" path="res://content/stages/lincoln_memorial/gag_1.png" id="12"]
+[ext_resource type="Texture2D" path="res://content/stages/lincoln_memorial/gag_2.png" id="13"]
+[ext_resource type="Texture2D" path="res://content/stages/lincoln_memorial/gag_3.png" id="14"]
+[ext_resource type="Texture2D" path="res://content/stages/lincoln_memorial/gag_4.png" id="15"]
+[ext_resource type="Texture2D" path="res://content/stages/lincoln_memorial/gag_5.png" id="16"]
+[ext_resource type="Texture2D" path="res://content/stages/lincoln_memorial/gag_6.png" id="17"]
+[ext_resource type="Texture2D" path="res://content/stages/lincoln_memorial/gag_7.png" id="18"]
+[ext_resource type="Texture2D" path="res://content/stages/lincoln_memorial/gag_8.png" id="19"]
+[ext_resource type="Texture2D" path="res://content/stages/lincoln_memorial/runner_1.png" id="20"]
+[ext_resource type="Texture2D" path="res://content/stages/lincoln_memorial/runner_2.png" id="21"]
+
+[sub_resource type="AnimatedTexture" id="anim_crowd"]
+frames = 8
+frame_0/texture = ExtResource("4")
+frame_0/duration = 0.15
+frame_1/texture = ExtResource("5")
+frame_1/duration = 0.15
+frame_2/texture = ExtResource("6")
+frame_2/duration = 0.15
+frame_3/texture = ExtResource("7")
+frame_3/duration = 0.15
+frame_4/texture = ExtResource("8")
+frame_4/duration = 0.15
+frame_5/texture = ExtResource("9")
+frame_5/duration = 0.15
+frame_6/texture = ExtResource("10")
+frame_6/duration = 0.15
+frame_7/texture = ExtResource("11")
+frame_7/duration = 0.15
+
+[sub_resource type="AnimatedTexture" id="anim_gag"]
+frames = 8
+frame_0/texture = ExtResource("12")
+frame_0/duration = 1.4
+frame_1/texture = ExtResource("13")
+frame_1/duration = 0.9
+frame_2/texture = ExtResource("14")
+frame_2/duration = 1.4
+frame_3/texture = ExtResource("15")
+frame_3/duration = 1.4
+frame_4/texture = ExtResource("16")
+frame_4/duration = 1.4
+frame_5/texture = ExtResource("17")
+frame_5/duration = 1.4
+frame_6/texture = ExtResource("18")
+frame_6/duration = 1.4
+frame_7/texture = ExtResource("19")
+frame_7/duration = 1.6
+
+[sub_resource type="AnimatedTexture" id="anim_runner"]
+frames = 2
+frame_0/texture = ExtResource("20")
+frame_0/duration = 0.16
+frame_1/texture = ExtResource("21")
+frame_1/duration = 0.16
+
+[sub_resource type="Resource" id="layer_plate"]
+script = ExtResource("2")
+texture = ExtResource("3")
+position = Vector2(-32, 0)
+repeat_horizontally = false
+parallax_shift = 6.0
+
+[sub_resource type="Resource" id="layer_crowd"]
+script = ExtResource("2")
+texture = SubResource("anim_crowd")
+position = Vector2(-32, 0)
+repeat_horizontally = false
+parallax_shift = 12.0
+
+[sub_resource type="Resource" id="layer_gag"]
+script = ExtResource("2")
+texture = SubResource("anim_gag")
+position = Vector2(-32, 0)
+repeat_horizontally = false
+parallax_shift = 24.0
+
+[sub_resource type="Resource" id="layer_runner"]
+script = ExtResource("2")
+texture = SubResource("anim_runner")
+position = Vector2(-1300, 414)
+scroll_speed = Vector2(-190, 0)
+parallax_shift = 28.0
+
+[resource]
+script = ExtResource("1")
+stage_id = &"lincoln_memorial"
+display_name = "LINCOLN MEMORIAL"
+subtitle = "FOUR SCORE AND SEVEN ROUNDS AGO"
+sky_top = Color(0.455, 0.408, 0.659, 1)
+sky_bottom = Color(0.965, 0.698, 0.361, 1)
+far_color = Color(0.553, 0.498, 0.682, 1)
+ground_color = Color(0.812, 0.639, 0.659, 1)
+accent_color = Color(0.886, 0.69, 0.29, 1)
+skyline_style = "capitol"
+background_layers = Array[ExtResource("2")]([SubResource("layer_plate"), SubResource("layer_crowd"), SubResource("layer_gag"), SubResource("layer_runner")])
+draw_procedural_foreground = false

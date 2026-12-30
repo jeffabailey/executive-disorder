@@ -2,7 +2,7 @@
 
 [ext_resource type="Script" path="res://src/data/fighter_definition.gd" id="1"]
 [ext_resource type="Resource" path="res://content/moves/four_score.tres" id="2"]
-[ext_resource type="Resource" path="res://content/stages/capital_plaza.tres" id="3"]
+[ext_resource type="Resource" path="res://content/stages/lincoln_memorial.tres" id="3"]
 [ext_resource type="Texture2D" path="res://content/fighters/lincoln/sheet.png" id="4"]
 [ext_resource type="Texture2D" path="res://content/fighters/lincoln/portrait.png" id="5"]
 
