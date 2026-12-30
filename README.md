@@ -32,16 +32,17 @@ Two gamepads use the same mappings as the player slots: controller 0 for Player 
 
 1. Duplicate a fighter resource under `content/fighters/` and set a unique `fighter_id`, display details, palette, hair, eyewear, facial hair, headwear, body width, movement values, a `special_move`, and a `home_stage`.
 2. Duplicate a move resource under `content/moves/`. Change its `move_id`, `display_name`, damage, speed, cooldown, attack kind (`projectile` or `sweep`), and effect color. Assign an `AudioStream` to `sound` to replace the generated cue.
-3. Duplicate a stage resource under `content/stages/` and give it a unique `stage_id`. The built-in backdrop animates both `capitol` and `chicago` set dressing styles. For new scenery, add `StageLayerDefinition` resources to `background_layers`; each texture layer can scroll at its own rate for parallax.
+3. Duplicate a stage resource under `content/stages/` and give it a unique `stage_id`. The built-in backdrop animates both `capitol` and `chicago` set dressing styles. For new scenery, add `StageLayerDefinition` resources to `background_layers`; each texture layer can scroll at its own rate, and `parallax_shift` slides it against the fighters. Use an `AnimatedTexture` for looping frames. Set `draw_procedural_foreground` to `false` when the art includes its own crowd and floor. `capital_plaza.tres` is an example.
 4. No roster list entry is needed. The character select screen reads every `.tres` file in `content/fighters/`; arena cycling reads every `.tres` file in `content/stages/`.
 
 The game starts with fighter IDs `obama` and `trump`. Keep these IDs if you want the starter matchup to remain available.
 
 ## Checks
 
-Run the resource smoke test and a short headless scene launch:
+Import the textures (needed once, and after you change art), then run the resource smoke test and a short headless scene launch:
 
 ```sh
+godot --headless --path . --import
 godot --headless --path . --script res://tests/content_catalog_smoke.gd
 godot --headless --path . --quit-after 5
 ```

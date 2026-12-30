@@ -9,4 +9,7 @@ extends Resource
 @export var scroll_speed: Vector2 = Vector2.ZERO
 @export var tint: Color = Color.WHITE
 @export var repeat_horizontally: bool = true
+## How far, in pixels, the layer slides against the fighters when they reach a
+## screen edge. Give nearer layers larger values, and art that much spare width.
+@export var parallax_shift: float = 0.0
 

@@ -3,11 +3,17 @@ extends Node2D
 ## Procedural, animated stage art. New stages use the same renderer and supply
 ## palette/style data through StageDefinition resources.
 
+const FOCUS_SMOOTHING := 4.0
+
 @export var definition: StageDefinition
 var elapsed := 0.0
+## Where the fight is, from -1.0 (left edge) to 1.0 (right edge).
+var focus_target := 0.0
+var focus := 0.0
 
 func _process(delta: float) -> void:
 	elapsed += delta
+	focus = lerpf(focus, focus_target, 1.0 - exp(-FOCUS_SMOOTHING * delta))
 	queue_redraw()
 
 func _draw() -> void:
@@ -25,6 +31,8 @@ func _draw() -> void:
 		_draw_skyline(w)
 	else:
 		_draw_custom_layers(w)
+	if not definition.draw_procedural_foreground:
+		return
 	_draw_crowd(w)
 	draw_rect(Rect2(0, 584, w, 136), definition.ground_color)
 	draw_rect(Rect2(0, 584, w, 5), definition.accent_color.darkened(0.15))
@@ -63,15 +71,18 @@ func _draw_custom_layers(viewport_width: float) -> void:
 		if texture_size.x <= 0.0 or texture_size.y <= 0.0:
 			continue
 		var scroll_x := elapsed * layer.scroll_speed.x
+		var parallax_x := roundf(-focus * layer.parallax_shift)
 		var scroll_y := elapsed * layer.scroll_speed.y
 		if layer.repeat_horizontally:
 			var start_x := layer.position.x - fposmod(scroll_x, texture_size.x)
-			var x := start_x
+			var x := start_x + parallax_x
+			if x > 0.0:
+				x -= texture_size.x
 			while x < viewport_width:
 				draw_texture_rect(layer.texture, Rect2(Vector2(x, layer.position.y + scroll_y), texture_size), false, layer.tint)
 				x += texture_size.x
 		else:
-			draw_texture_rect(layer.texture, Rect2(layer.position + Vector2(scroll_x, scroll_y), texture_size), false, layer.tint)
+			draw_texture_rect(layer.texture, Rect2(layer.position + Vector2(scroll_x + parallax_x, scroll_y), texture_size), false, layer.tint)
 
 func _draw_capitol() -> void:
 	var color := definition.far_color

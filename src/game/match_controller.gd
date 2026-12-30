@@ -65,6 +65,7 @@ func _process(delta: float) -> void:
 		if not round_finished:
 			fighters[1].step(delta, p2.direction, p2.jump, p2.duck, p2.attack, p2.special, fighters[0])
 			_resolve_grounded_spacing()
+	_update_backdrop_focus()
 	queue_redraw()
 
 func _draw() -> void:
@@ -299,6 +300,12 @@ func _time_winner() -> int:
 	if fighters[1].health > fighters[0].health:
 		return 1
 	return -1
+
+func _update_backdrop_focus() -> void:
+	if fighters.size() < 2:
+		return
+	var midpoint := (fighters[0].position.x + fighters[1].position.x) * 0.5
+	backdrop.focus_target = clampf((midpoint - 640.0) / 580.0, -1.0, 1.0)
 
 func _resolve_grounded_spacing() -> void:
 	if fighters.size() < 2 or not fighters[0].grounded or not fighters[1].grounded:

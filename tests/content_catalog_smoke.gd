@@ -17,6 +17,9 @@ func _run_checks() -> void:
 	_check(fighters.size() >= 2, "The catalog must contain the starter fighters.")
 	_check(stages.size() >= 2, "The catalog must contain the starter stages.")
 	await _check_custom_stage_layer()
+	_check_art_stage(stages, &"capital_plaza")
+	_check_art_stage(stages, &"mar_a_lago")
+	_check_parallax_coverage(stages)
 	var by_id: Dictionary = {}
 	for fighter in fighters:
 		by_id[fighter.fighter_id] = fighter
@@ -30,6 +33,7 @@ func _run_checks() -> void:
 		_check(by_id[&"obama"].special_move.attack_kind == "sweep", "Obama's signature move must use sweep behavior.")
 		_check(by_id[&"trump"].special_move.attack_kind == "projectile", "Trump's signature move must use projectile behavior.")
 		_check(by_id[&"obama"].home_stage.stage_id != by_id[&"trump"].home_stage.stage_id, "The starter fighters need distinct home stages.")
+		_check(by_id[&"trump"].home_stage.stage_id == &"mar_a_lago", "Trump's home stage must be Mar-a-Lago.")
 		_check(by_id[&"obama"].hair_style == "close_crop" and by_id[&"trump"].hair_style == "swept", "The starter fighters must use distinct reusable art profiles.")
 		_check(by_id[&"obama"].tie_color != by_id[&"trump"].tie_color, "The starter fighters must have distinct costume palettes.")
 		_check_special_behaviors(by_id[&"obama"], by_id[&"trump"])
@@ -59,6 +63,36 @@ func _check_custom_stage_layer() -> void:
 	await process_frame
 	await process_frame
 	backdrop.free()
+
+func _check_art_stage(stages: Array[StageDefinition], stage_id: StringName) -> void:
+	var matches := stages.filter(func(stage: StageDefinition) -> bool: return stage.stage_id == stage_id)
+	_check(matches.size() == 1, "The %s stage must be present in the catalog." % stage_id)
+	if matches.is_empty():
+		return
+	var art_stage := matches[0] as StageDefinition
+	_check(not art_stage.draw_procedural_foreground, "The %s art brings its own crowd and floor." % stage_id)
+	var animated_layers := 0
+	for layer in art_stage.background_layers:
+		_check(layer.texture != null, "Every %s layer needs a texture." % stage_id)
+		var animation := layer.texture as AnimatedTexture
+		if animation == null:
+			continue
+		animated_layers += 1
+		_check(not animation.one_shot and not animation.pause, "Stage animations must loop.")
+		for frame in range(animation.frames):
+			var texture := animation.get_frame_texture(frame)
+			_check(texture != null and texture.get_size() == animation.get_size(), "Animation frame %d must exist and match the first frame's size." % frame)
+			_check(animation.get_frame_duration(frame) > 0.0, "Animation frame %d needs a positive duration." % frame)
+	_check(animated_layers == 3, "The %s stage needs crowd, joke, and runner animations." % stage_id)
+
+func _check_parallax_coverage(stages: Array[StageDefinition]) -> void:
+	for stage in stages:
+		for layer in stage.background_layers:
+			if layer.repeat_horizontally or layer.scroll_speed.x != 0.0:
+				continue
+			var left := layer.position.x + absf(layer.parallax_shift)
+			var right := layer.position.x + layer.texture.get_width() * layer.scale.x - absf(layer.parallax_shift)
+			_check(left <= 0.0 and right >= 1280.0, "Parallax must not uncover the edge of a %s layer." % stage.stage_id)
 
 func _check_special_behaviors(obama: FighterDefinition, trump: FighterDefinition) -> void:
 	var arena := Node2D.new()
