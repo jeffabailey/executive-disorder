@@ -18,6 +18,9 @@ func _run_checks() -> void:
 	_check_art_loader()
 	await _check_nested_wait()
 	_check_large_roster()
+	_check_run_rules()
+	await _check_solo_run()
+	_check_solo_losses()
 	var fighters := Catalog.fighters()
 	var stages := _load_all_stages()
 	_check_catalog_id_validation()
@@ -288,6 +291,152 @@ func _check_opening_flow() -> void:
 	_check(game.screen == MatchController.Screen.MATCH, "Cancel must return to a match in progress.")
 	await process_frame
 	game.free()
+
+## Random runs of 2 to 300 fighters; a failure names its seed.
+func _check_run_rules() -> void:
+	_check((GauntletRun.new() as Object) is not Node, "The run rules must not depend on the scene.")
+	var orders: Dictionary = {}
+	for sequence in range(60):
+		var random := RandomNumberGenerator.new()
+		random.seed = sequence
+		var roster: Array[StringName] = []
+		for index in range(2 if sequence == 0 else 300 if sequence == 1 else random.randi_range(2, 300)):
+			roster.append(StringName("f%d" % index))
+		var run := GauntletRun.start(roster[0], roster[-1], roster, random)
+		var label := "Seed %d, %d fighters: " % [sequence, roster.size()]
+		var allowed := 3 + (roster.size() - 1) / 10
+		_check(run.remaining[0] == roster[-1], label + "the picked opponent must be first.")
+		_check(run.continues == allowed, label + "the run must start with %d continues." % allowed)
+		var losses := 0
+		var over := false
+		while not run.is_complete() and not over:
+			var opponent := run.remaining[0]
+			if random.randf() < 0.1:
+				losses += 1
+				over = not run.record_loss()
+				_check(run.remaining[0] == opponent, label + "a loss must keep the opponent.")
+				_check(over == (losses > allowed), label + "the run must end on the first loss without a continue.")
+			else:
+				run.record_win()
+				_check(run.beaten[-1] == opponent, label + "a win must beat the current opponent.")
+			_check(run.continues + mini(losses, allowed) == allowed, label + "each loss must cost one continue.")
+			var everyone: Array[StringName] = [run.player]
+			everyone.append_array(run.beaten)
+			everyone.append_array(run.remaining)
+			everyone.sort()
+			var expected := roster.duplicate()
+			expected.sort()
+			if everyone != expected:
+				_check(false, label + "each fighter must be the player, beaten, or remaining, once.")
+				break
+	for order_seed in range(20):
+		var random := RandomNumberGenerator.new()
+		random.seed = order_seed
+		var ids: Array[StringName] = [&"a", &"b", &"c", &"d", &"e"]
+		orders[str(GauntletRun.start(&"a", &"b", ids, random).remaining)] = true
+	_check(orders.size() > 1, "The order after the first opponent must change between runs.")
+
+func _open_solo_select() -> MatchController:
+	var game := (load("res://scenes/main.tscn") as PackedScene).instantiate() as MatchController
+	get_root().add_child(game)
+	game.set_process(false)
+	game.run_random.seed = 7
+	game.title.skip_to_title()
+	game.title.confirm()
+	return game
+
+func _win_match(game: MatchController, winner: int) -> void:
+	while not game.match_over:
+		if game.round_finished:
+			_tap(game, "ed_advance")
+		game.fighters[1 - winner].take_damage(1000, 0.0)
+
+func _reach_match(game: MatchController) -> void:
+	game.art.finish()
+	game._process(MatchController.VERSUS_SECONDS)
+
+func _check_solo_run() -> void:
+	var game := _open_solo_select()
+	for tap in range(game.roster.size()):
+		_tap(game, "ed_p1_select_next")
+		_check(game.selected_roster_indices[0] != game.selected_roster_indices[1], "The CPU must not take the fighter of a solo player.")
+	for direction in ["ed_p2_select_next", "ed_p2_select_prev"]:
+		var offered: Dictionary = {}
+		for tap in range(game.roster.size() - 1):
+			_tap(game, direction)
+			offered[game.selected_roster_indices[1]] = true
+		_check(offered.size() == game.roster.size() - 1 and not offered.has(game.selected_roster_indices[0]), "A solo player must be able to pick each other fighter.")
+	var picked := game._selected_profile(1).fighter_id
+	_tap(game, "ed_confirm")
+	var fought: Array[StringName] = []
+	for fight in range(game.roster.size() - 1):
+		_check(game.screen == MatchController.Screen.VERSUS, "Each fight must open on the versus screen.")
+		_reach_match(game)
+		var opponent := game.fighters[1].definition
+		fought.append(opponent.fighter_id)
+		_check(game.backdrop.definition.stage_id == opponent.home_stage_id, "%s must fight on their home stage." % opponent.display_name)
+		_check(game.fighters[0].definition == game._selected_profile(0) and game.cpu_enabled, "The player must keep their fighter in the run.")
+		game.art.finish()
+		if game.run.remaining.size() > 1:
+			var next := game._find_fighter(game.run.remaining[1])
+			_check(game.art.texture(next.sprite_sheet_path) != null and game.art.stage(Catalog.stage_path(next.home_stage_id)) != null, "The art of the next fight must load during this one.")
+		_check(_cached_art(game.roster).size() <= 5, "A match must hold only the art of this fight and the next.")
+		_win_match(game, 0)
+		game._process(0.01)
+		_check(game.hud.detail.begins_with("%d OF %d BEATEN" % [fight + 1, game.roster.size() - 1]), "The result must show the progress of the run.")
+		if fight < game.roster.size() - 2:
+			_tap(game, "ed_advance")
+	_check(fought[0] == picked, "The picked opponent must be first.")
+	var unique: Dictionary = {}
+	for fighter_id in fought:
+		unique[fighter_id] = true
+	_check(unique.size() == game.roster.size() - 1 and not unique.has(game._selected_profile(0).fighter_id), "A run must meet every other fighter once: %s" % [fought])
+	_check(game.run.is_complete() and game.winner_text == "ALL OPPONENTS BEATEN!", "The last win must complete the run.")
+	_tap(game, "ed_advance")
+	_check(game.screen == MatchController.Screen.SELECT and game.run == null, "A complete run must lead to character select.")
+	await process_frame
+	game.free()
+
+func _check_solo_losses() -> void:
+	var game := _open_solo_select()
+	_tap(game, "ed_confirm")
+	var opponent := game._selected_profile(1)
+	for left in [2, 1, 0]:
+		_reach_match(game)
+		_win_match(game, 1)
+		_check(game.run.continues == left and not game.run_over, "A loss must use one continue.")
+		_tap_key(game, KEY_R)
+		_check(game.match_over, "R must not give a free retry in a run.")
+		_tap(game, "ed_change_stage")
+		_tap(game, "ed_open_select")
+		_tap(game, "ed_toggle_mode")
+		_tap(game, "ed_cancel")
+		_check(game.match_over and game.cpu_enabled and game.run.continues == left, "Cancel in character select must keep the run as it was.")
+		_tap(game, "ed_advance")
+		_check(game._selected_profile(1) == opponent and _shows_right_home_stage(game), "A continue must bring back the same opponent at home.")
+	_reach_match(game)
+	_win_match(game, 1)
+	_check(game.run_over and game.winner_text == "GAME OVER", "A loss without a continue must end the run.")
+	_tap(game, "ed_advance")
+	_check(game.screen == MatchController.Screen.SELECT and game.run == null, "Game over must lead to character select.")
+	_tap(game, "ed_toggle_mode")
+	_tap(game, "ed_start_match")
+	_reach_match(game)
+	_check(game.run == null and not game.cpu_enabled, "Local versus must not start a run.")
+	_win_match(game, 0)
+	_tap(game, "ed_advance")
+	_check(game.screen == MatchController.Screen.MATCH and not game.match_over, "Local versus must keep the rematch.")
+	game.free()
+
+func _tap_key(game: MatchController, keycode: Key) -> void:
+	for pressed in [true, false]:
+		var event := InputEventKey.new()
+		event.keycode = keycode
+		event.physical_keycode = keycode
+		event.pressed = pressed
+		Input.parse_input_event(event)
+		Input.flush_buffered_events()
+		game._process(0.01)
 
 ## Plays from the title to a rematch with joypad events only.
 func _check_gamepad_flow() -> void:

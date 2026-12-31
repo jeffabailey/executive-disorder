@@ -29,9 +29,17 @@ godot --path .
 | Lock in (local versus) | F | K |
 | CPU / local versus | C, then V | C, then V |
 
-The game opens with an arcade-style sequence: a street face-off, a camera climb, and the title screen. It repeats until you start. Press Enter (or Start) to skip to the title, and again to open character select. Character select previews the home stage of the fighter on the right. Enter confirms the fighters and shows the versus screen; press it again to skip that. In local versus, each player locks in a fighter and the match starts when both are ready; Enter starts it at once, and Escape unlocks. Escape goes back to the title, or to the match if you opened character select during one. The match uses the home stage of the fighter on the right; F1 changes the scene. R starts a rematch.
-The match starts against the CPU. Press V in character select to switch to local two-player mode.
-Matches are best of three rounds. Enter starts the next round, or a rematch after the match; the timer awards the round to the fighter with more health, or a draw when health is tied.
+The game opens with an arcade-style sequence: a street face-off, a camera climb, and the title screen. It repeats until you start. Press Enter (or Start) to skip to the title, and again to open character select. Character select previews the home stage of the fighter on the right. Enter confirms the fighters and shows the versus screen; press it again to skip that. In local versus, each player locks in a fighter and the match starts when both are ready; Enter starts it at once, and Escape unlocks. Escape goes back to the title, or to the match if you opened character select during one. The match uses the home stage of the fighter on the right; F1 changes the scene.
+
+The game starts in solo mode, against the CPU. Press V in character select to switch to local two-player mode.
+
+### Solo run
+
+In solo mode you fight every other fighter, each on their home stage. The opponent that you pick is first, and the others follow in random order. After a win, Enter goes to the next fighter. After a loss, Enter uses a continue to try the same fighter again. You start with 3 continues, plus 1 for each 10 opponents; a loss with none left ends the run. If you confirm fighters in character select during a run, a new run starts.
+
+### Rounds
+
+Matches are best of three rounds. Enter starts the next round. In local versus, Enter after the match starts a rematch, and R starts one at any time; the timer awards the round to the fighter with more health, or a draw when health is tied.
 
 ### Game controllers
 
@@ -45,7 +53,7 @@ Connect a controller before or during play; there is nothing to set up. Controll
 | Strike | X |
 | Signature move | Y |
 | Start, confirm fighters, skip | A or Start; in local versus, each player locks in |
-| Next round, rematch | Start |
+| Next round, next fighter, continue, rematch | Start |
 | Choose fighter | D-pad, stick, or shoulder buttons, left / right |
 | Choose the CPU opponent | Player 1: D-pad or stick, up / down |
 | Change scene | Right shoulder button (RB) during a match |
@@ -53,7 +61,7 @@ Connect a controller before or during play; there is nothing to set up. Controll
 | Return from character select | B; the first press unlocks locked-in fighters |
 | CPU / local versus | Player 1: right stick click in character select |
 
-R (rematch during a match) is keyboard only.
+R (rematch during a local versus match) is keyboard only.
 
 ## Add content
 

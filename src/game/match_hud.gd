@@ -26,6 +26,8 @@ var second_is_cpu := true
 var announcement := ""
 var result := ""
 var prompt := ""
+## A second line under the result, for the progress of a solo run.
+var detail := ""
 var menu_keys := ""
 var special_hints: Array[String] = ["", ""]
 var help_lines: Array[String] = []
@@ -40,6 +42,9 @@ func _draw() -> void:
 		_draw_banner(result)
 		if Time.get_ticks_msec() % 1000 < 700:
 			PixelUi.text(self, prompt, Vector2(0, BANNER_BASELINE + 54), 1280, HORIZONTAL_ALIGNMENT_CENTER, 24, Color.WHITE)
+		if not detail.is_empty():
+			draw_rect(Rect2(0, BANNER_BASELINE + 64, 1280, 40), PixelUi.PANEL)
+		PixelUi.text(self, detail, Vector2(0, BANNER_BASELINE + 94), 1280, HORIZONTAL_ALIGNMENT_CENTER, 24, PixelUi.GOLD)
 		PixelUi.footer(self, menu_keys)
 		return
 	if not announcement.is_empty():

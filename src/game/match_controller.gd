@@ -31,6 +31,10 @@ var round_wins: Array[int] = [0, 0]
 var round_seconds := ROUND_SECONDS
 var round_finished := false
 var match_over := false
+## The solo run; null in local versus.
+var run: GauntletRun
+var run_over := false
+var run_random := RandomNumberGenerator.new()
 var winner_text := ""
 var announcer_text := "FIGHT!"
 var announcer_time := 2.4
@@ -45,6 +49,7 @@ var cpu_enabled := true
 var selected_roster_indices := [0, 1]
 var selection_backup_indices: Array = []
 var selection_backup_stage: StringName
+var selection_backup_cpu := true
 var _announce_stage := false
 var _key_was_down: Dictionary = {}
 
@@ -114,10 +119,12 @@ func begin_match() -> void:
 	_show_screen(Screen.MATCH)
 
 func _show_screen(next: Screen) -> void:
+	if next == Screen.MATCH:
+		# Wait for this fight only; the art of the next one loads during it.
+		art.keep(_fight_art())
+		_finish_art()
 	screen = next
 	_request_art()
-	if screen == Screen.MATCH:
-		_finish_art()
 	_ignore_held_buttons()
 	if title != null:
 		title.visible = screen == Screen.TITLE
@@ -134,6 +141,7 @@ func _open_selection(return_screen: Screen) -> void:
 	select_return_screen = return_screen
 	selection_backup_indices = selected_roster_indices.duplicate()
 	selection_backup_stage = stage_id
+	selection_backup_cpu = cpu_enabled
 	players_ready = [false, false]
 	select_screen.open(selected_roster_indices)
 	_show_stage(_home_stage_id())
@@ -155,13 +163,17 @@ func _process_match(delta: float) -> void:
 			_finish_round(_time_winner())
 	if _edge_action("ed_change_stage"):
 		_load_stage(stage_ids[(stage_ids.find(stage_id) + 1) % stage_ids.size()])
-	if _edge(KEY_R, "reset"):
+	# In a run, a rematch would be a free retry.
+	if _edge(KEY_R, "reset") and run == null:
 		_reset_match()
 	if _edge_action("ed_advance") and round_finished:
-		if match_over:
+		if not match_over:
+			_start_next_round()
+		elif run == null:
 			_reset_match()
 		else:
-			_start_next_round()
+			_advance_run()
+			return
 	if fighters.size() == 2 and not round_finished:
 		var p1 := _read_player_one()
 		var p2 := _read_player_two()
@@ -194,7 +206,8 @@ func _update_hud() -> void:
 	hud.second_is_cpu = cpu_enabled
 	hud.announcement = announcer_text if announcer_time > 0.0 else ""
 	hud.result = winner_text
-	hud.prompt = "PRESS %s FOR %s" % ["START" if _has_gamepad(0) else "ENTER", "A REMATCH" if match_over else "THE NEXT ROUND"]
+	hud.prompt = "PRESS %s FOR %s" % ["START" if _has_gamepad(0) else "ENTER", _next_step()]
+	hud.detail = _run_status() if match_over else ""
 	hud.menu_keys = _match_menu_keys()
 	for player_index in range(2):
 		hud.special_hints[player_index] = _special_hint(player_index)
@@ -203,9 +216,26 @@ func _update_hud() -> void:
 	hud.queue_redraw()
 
 func _match_menu_keys() -> String:
-	if _has_gamepad(0):
-		return "B  FIGHTERS     RB  CHANGE STAGE     R  REMATCH"
-	return "C  FIGHTERS     F1  CHANGE STAGE     R  REMATCH"
+	var keys := "B  FIGHTERS     RB  CHANGE STAGE" if _has_gamepad(0) else "C  FIGHTERS     F1  CHANGE STAGE"
+	return keys if run != null else keys + "     R  REMATCH"
+
+## What the advance button does after a round.
+func _next_step() -> String:
+	if not match_over:
+		return "THE NEXT ROUND"
+	if run == null:
+		return "A REMATCH"
+	if run_over or run.is_complete():
+		return "A NEW RUN"
+	return "THE NEXT FIGHTER" if round_wins[0] > round_wins[1] else "ANOTHER TRY"
+
+func _run_status() -> String:
+	if run == null:
+		return ""
+	var progress := "%d OF %d BEATEN" % [run.beaten.size(), run.opponent_count()]
+	if run.is_complete():
+		return progress
+	return "%s     %d %s LEFT" % [progress, run.continues, "CONTINUE" if run.continues == 1 else "CONTINUES"]
 
 func _match_help() -> Array[String]:
 	var lines: Array[String] = [GAMEPAD_HELP if _has_gamepad(0) else "A / D MOVE  W JUMP  S DUCK  F STRIKE"]
@@ -446,13 +476,36 @@ func _apply_stage() -> void:
 
 ## Names all the art that the current screen shows; the loader releases the rest.
 func _request_art() -> void:
-	var paths: Array[String] = [Catalog.stage_path(stage_id)]
-	var profiles := title_profiles if screen == Screen.TITLE else ([_selected_profile(0), _selected_profile(1)] as Array[FighterDefinition])
-	for profile in profiles:
-		paths.append(profile.sprite_sheet_path)
-	for profile in roster if screen == Screen.SELECT else profiles:
-		paths.append(profile.portrait_path)
+	var paths := _fight_art()
+	if screen == Screen.TITLE:
+		paths.clear()
+		paths.append(Catalog.stage_path(stage_id))
+		for profile in title_profiles:
+			paths.append(profile.sprite_sheet_path)
+	elif screen == Screen.SELECT:
+		for profile in roster:
+			paths.append(profile.portrait_path)
+	elif screen == Screen.MATCH:
+		var next := _next_opponent()
+		if next != null:
+			paths.append_array([next.sprite_sheet_path, next.portrait_path, Catalog.stage_path(next.home_stage_id)])
 	art.keep(paths)
+
+func _fight_art() -> Array[String]:
+	var paths: Array[String] = [Catalog.stage_path(stage_id)]
+	for player_index in range(2):
+		var profile := _selected_profile(player_index)
+		paths.append_array([profile.sprite_sheet_path, profile.portrait_path])
+	return paths
+
+## The opponent after the one on screen, or null.
+func _next_opponent() -> FighterDefinition:
+	if run == null:
+		return null
+	for fighter_id in run.remaining:
+		if fighter_id != _selected_profile(1).fighter_id:
+			return _find_fighter(fighter_id)
+	return null
 
 func _finish_art() -> void:
 	art.finish()
@@ -501,8 +554,41 @@ func _finish_round(winner_index: int) -> void:
 	if round_wins[winner_index] >= MatchHud.WINS_NEEDED:
 		match_over = true
 		winner_text = "%s WINS THE MATCH!" % winner.definition.display_name
+		if run != null:
+			_record_run_result(winner_index == 0)
 	else:
 		winner_text = "%s TAKES ROUND %d!" % [winner.definition.display_name, round_number]
+
+func _start_run() -> void:
+	var ids: Array[StringName] = []
+	for profile in roster:
+		ids.append(profile.fighter_id)
+	run = GauntletRun.start(_selected_profile(0).fighter_id, _selected_profile(1).fighter_id, ids, run_random)
+	run_over = false
+
+func _record_run_result(won: bool) -> void:
+	if won:
+		run.record_win()
+		if run.is_complete():
+			winner_text = "ALL OPPONENTS BEATEN!"
+	elif not run.record_loss():
+		run_over = true
+		winner_text = "GAME OVER"
+
+## After a match: the next opponent, the same one after a loss, or a new run.
+func _advance_run() -> void:
+	if run_over or run.is_complete():
+		run = null
+		title.skip_to_title()
+		_open_selection(Screen.TITLE)
+		return
+	selected_roster_indices[1] = roster.find(_find_fighter(run.remaining[0]))
+	_show_versus()
+
+func _show_versus() -> void:
+	_load_home_stage()
+	versus_time = VERSUS_SECONDS
+	_show_screen(Screen.VERSUS)
 
 func _time_winner() -> int:
 	if fighters.size() < 2:
@@ -551,10 +637,13 @@ func _process_selection() -> void:
 	if _edge_action("ed_toggle_mode"):
 		cpu_enabled = not cpu_enabled
 		players_ready = [false, false]
+		_separate_solo_picks(1)
 	if _selection_confirmed():
-		_load_home_stage()
-		versus_time = VERSUS_SECONDS
-		_show_screen(Screen.VERSUS)
+		if cpu_enabled:
+			_start_run()
+		else:
+			run = null
+		_show_versus()
 	elif _edge_action("ed_cancel"):
 		if players_ready.has(true):
 			players_ready = [false, false]
@@ -564,6 +653,8 @@ func _process_selection() -> void:
 			_show_stage(selection_backup_stage)
 		if select_return_screen == Screen.TITLE:
 			title.skip_to_title()
+		else:
+			cpu_enabled = selection_backup_cpu
 		_show_screen(select_return_screen)
 
 ## One press starts a solo match. In local versus each player locks in, and
@@ -590,6 +681,12 @@ func _cycle_selection(player_index: int, direction: int) -> void:
 		_show_stage(_home_stage_id())
 	else:
 		_request_art()
+	_separate_solo_picks(direction if player_index == 1 else 1)
+
+## In a run the player does not fight their own fighter, so the CPU moves on.
+func _separate_solo_picks(direction: int) -> void:
+	if cpu_enabled and selected_roster_indices[0] == selected_roster_indices[1]:
+		_cycle_selection(1, direction)
 
 func _update_select_status() -> void:
 	var labels: Array[String] = ["PLAYER 1", "CPU" if cpu_enabled else "PLAYER 2"]
@@ -614,7 +711,7 @@ func _select_footer() -> String:
 	var gamepad := _has_gamepad(0)
 	var parts: Array[String] = []
 	if cpu_enabled:
-		parts.append("START  FIGHT" if gamepad else "ENTER  FIGHT")
+		parts.append(("START" if gamepad else "ENTER") + ("  FIGHT" if run == null else "  NEW RUN"))
 	elif not gamepad:
 		parts.append("ENTER  FIGHT NOW")
 	parts.append(("R3" if gamepad else "V") + ("  SWITCH TO 2 PLAYERS" if cpu_enabled else "  SWITCH TO CPU"))
@@ -648,6 +745,8 @@ func _draw_versus_screen() -> void:
 		draw_string(font, Vector2(center.x - 250, 580), profile.title, HORIZONTAL_ALIGNMENT_CENTER, 500, 17, profile.accent_color.lightened(0.25))
 	draw_line(Vector2(720, 0), Vector2(560, 720), Color(1, 0.83, 0.3), 8.0)
 	draw_texture(VersusLabel, Vector2(640, 330) - VersusLabel.get_size() * 0.5)
+	if run != null:
+		_draw_center_label("FIGHT %d OF %d" % [run.beaten.size() + 1, run.opponent_count()], 60, 24, Color(1, 0.88, 0.52), 1.0)
 	if backdrop.definition != null:
 		_draw_center_label(backdrop.definition.display_name, 672, 24, Color(1, 0.88, 0.52), 1.0)
 

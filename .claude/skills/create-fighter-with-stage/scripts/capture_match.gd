@@ -38,7 +38,10 @@ func _process(_delta: float) -> bool:
 	if frame > 10 and frame % 8 == 0:
 		if main.screen == main.Screen.SELECT:
 			var picked: bool = main._selected_profile(1).fighter_id == wanted
-			_press("ed_confirm" if picked else "ed_p2_select_next")
+			if main._selected_profile(0).fighter_id == wanted:
+				_press("ed_p1_select_next")  # the CPU cannot take player 1's fighter
+			else:
+				_press("ed_confirm" if picked else "ed_p2_select_next")
 		elif main.screen == main.Screen.MATCH:
 			return _start_match()
 	if frame > MENU_LIMIT:
