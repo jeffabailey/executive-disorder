@@ -35,7 +35,7 @@ The game starts in solo mode, against the CPU. Press V in character select to sw
 
 ### Solo run
 
-In solo mode you fight every other fighter, each on their home stage. The opponent that you pick is first, and the others follow in random order. After a win, Enter goes to the next fighter. After a loss, Enter uses a continue to try the same fighter again. You start with 3 continues, plus 1 for each 10 opponents; a loss with none left ends the run. If you confirm fighters in character select during a run, a new run starts.
+In solo mode you fight every other fighter, each on their home stage. The opponent that you pick is first, and the others follow in random order. After a win, Enter goes to the next fighter. After a loss, Enter uses a continue to try the same fighter again. You start with 3 continues, plus 1 for each 10 opponents; a loss with none left ends the run. When you beat the last fighter, a congratulations screen shows everyone you beat. A long list scrolls by itself, and Up / Down (or the D-pad or stick) also scrolls it. If you confirm fighters in character select during a run, a new run starts.
 
 ### Rounds
 

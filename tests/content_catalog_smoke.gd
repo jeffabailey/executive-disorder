@@ -21,6 +21,7 @@ func _run_checks() -> void:
 	_check_run_rules()
 	await _check_solo_run()
 	_check_solo_losses()
+	_check_large_congratulations()
 	var fighters := Catalog.fighters()
 	var stages := _load_all_stages()
 	_check_catalog_id_validation()
@@ -393,9 +394,60 @@ func _check_solo_run() -> void:
 	_check(unique.size() == game.roster.size() - 1 and not unique.has(game._selected_profile(0).fighter_id), "A run must meet every other fighter once: %s" % [fought])
 	_check(game.run.is_complete() and game.winner_text == "ALL OPPONENTS BEATEN!", "The last win must complete the run.")
 	_tap(game, "ed_advance")
-	_check(game.screen == MatchController.Screen.SELECT and game.run == null, "A complete run must lead to character select.")
+	_check(game.screen == MatchController.Screen.CONGRATULATIONS and game.congratulations.visible, "A complete run must lead to the congratulations.")
+	var shown: Array[StringName] = []
+	for profile in game.congratulations._beaten:
+		shown.append(profile.fighter_id)
+	_check(shown == fought, "The congratulations must show each beaten fighter: %s" % [shown])
+	game._finish_art()
+	for profile in game.congratulations._beaten:
+		_check(game.art.texture(profile.portrait_path) != null, "%s's portrait must load for the congratulations." % profile.display_name)
+	_check(_cached_art(game.roster).size() == 2, "The congratulations must hold only the winner's sheet and stage.")
+	_check(game.backdrop.definition.stage_id == game._selected_profile(0).home_stage_id, "The winner must celebrate at home.")
+	_check(not game.congratulations.scrolls(), "A small roster must fit without scrolling.")
+	_tap(game, "ed_confirm")
+	_check(game.screen == MatchController.Screen.SELECT and game.run == null and not game.congratulations.visible, "The congratulations must lead to character select.")
 	await process_frame
 	game.free()
+
+## Every beaten fighter must come into view, and only the near ones may load.
+func _check_large_congratulations() -> void:
+	var beaten: Array[FighterDefinition] = []
+	for index in range(LARGE_ROSTER):
+		var fighter := FighterDefinition.new()
+		fighter.portrait_path = "portrait_%d" % index
+		beaten.append(fighter)
+	var screen := CongratulationsScreen.new()
+	get_root().add_child(screen)
+	screen.setup(ArtLoader.new())
+	screen.open(beaten[0], beaten)
+	_check(screen.scrolls(), "A large roster must scroll.")
+	var seen: Dictionary = {}
+	var requested := screen.portrait_paths()
+	var ticks := 0
+	while ticks < 20000 and (seen.size() < LARGE_ROSTER or screen._scroll > 50.0):
+		ticks += 1
+		if screen.step(0.05, 0.0, ""):
+			requested = screen.portrait_paths()
+			_check(requested.size() <= 7 * CongratulationsScreen.MAX_COLUMNS, "Only the portraits near the view may load, not %d." % requested.size())
+		for row in range(screen._first_row(), screen._last_row() + 1):
+			for profile in screen._row_profiles(row):
+				seen[profile] = true
+				if not requested.has(profile.portrait_path):
+					_check(false, "A portrait in view was not requested.")
+	_check(seen.size() == LARGE_ROSTER, "The scroll must show all %d fighters, not %d." % [LARGE_ROSTER, seen.size()])
+	_check(ticks < 20000, "The scroll must start again after the last fighter.")
+	screen.step(1.0, 1.0, "")
+	var lower := screen._scroll
+	screen.step(0.1, -1.0, "")
+	_check(screen._scroll < lower, "Up must scroll back.")
+	for count in [1, 2, 5, 11, 40]:
+		screen.open(beaten[0], beaten.slice(0, count))
+		var listed := 0
+		for row in range(screen._rows()):
+			listed += screen._row_profiles(row).size()
+		_check(listed == count, "The grid must hold all %d fighters." % count)
+	screen.free()
 
 func _check_solo_losses() -> void:
 	var game := _open_solo_select()

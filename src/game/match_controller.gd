@@ -12,10 +12,10 @@ const HELP_SECONDS := 8.0
 const WALK_DEADZONE := 0.2
 ## The stick must tilt this far to count as a press, so walking does not duck or jump.
 const PRESS_DEADZONE := 0.5
-## The previewed stage is dimmed behind the character select screen.
+## The stage is dimmed behind character select and the congratulations.
 const PREVIEW_TINT := Color(0.5, 0.5, 0.62)
 
-enum Screen { TITLE, SELECT, VERSUS, MATCH }
+enum Screen { TITLE, SELECT, VERSUS, MATCH, CONGRATULATIONS }
 
 @onready var backdrop: StageBackdrop = $StageBackdrop
 var fighters: Array[ExecutiveFighter] = []
@@ -44,6 +44,7 @@ var versus_time := 0.0
 var title: TitleSequence
 var select_screen: SelectScreen
 var hud: MatchHud
+var congratulations: CongratulationsScreen
 var players_ready: Array[bool] = [false, false]
 var cpu_enabled := true
 var selected_roster_indices := [0, 1]
@@ -80,6 +81,9 @@ func _ready() -> void:
 	hud.z_index = 3
 	hud.art = art
 	add_child(hud)
+	congratulations = CongratulationsScreen.new()
+	add_child(congratulations)
+	congratulations.setup(art)
 	_show_screen(Screen.TITLE)
 	_finish_art()
 
@@ -111,6 +115,8 @@ func _process(delta: float) -> void:
 			else:
 				_process_match(delta)
 				_update_hud()
+		Screen.CONGRATULATIONS:
+			_process_congratulations(delta)
 	queue_redraw()
 
 ## Starts a fresh match at once, without the title, select, or versus screens.
@@ -133,7 +139,9 @@ func _show_screen(next: Screen) -> void:
 	if hud != null:
 		hud.visible = screen == Screen.MATCH
 		_update_hud()
-	backdrop.modulate = PREVIEW_TINT if screen == Screen.SELECT else Color.WHITE
+	if congratulations != null:
+		congratulations.visible = screen == Screen.CONGRATULATIONS
+	backdrop.modulate = PREVIEW_TINT if screen in [Screen.SELECT, Screen.CONGRATULATIONS] else Color.WHITE
 	for fighter in fighters:
 		fighter.visible = screen == Screen.MATCH
 
@@ -225,8 +233,10 @@ func _next_step() -> String:
 		return "THE NEXT ROUND"
 	if run == null:
 		return "A REMATCH"
-	if run_over or run.is_complete():
+	if run_over:
 		return "A NEW RUN"
+	if run.is_complete():
+		return "THE CELEBRATION"
 	return "THE NEXT FIGHTER" if round_wins[0] > round_wins[1] else "ANOTHER TRY"
 
 func _run_status() -> String:
@@ -304,6 +314,10 @@ func _register_controls() -> void:
 	_add_joy_button("ed_opponent_next", 0, JOY_BUTTON_DPAD_DOWN)
 	_add_joy_axis("ed_opponent_prev", 0, JOY_AXIS_LEFT_Y, -1.0)
 	_add_joy_axis("ed_opponent_next", 0, JOY_AXIS_LEFT_Y, 1.0)
+	_add_button_action("ed_scroll_up", KEY_UP, 0, JOY_BUTTON_DPAD_UP)
+	_add_button_action("ed_scroll_down", KEY_DOWN, 0, JOY_BUTTON_DPAD_DOWN)
+	_add_joy_axis("ed_scroll_up", 0, JOY_AXIS_LEFT_Y, -1.0)
+	_add_joy_axis("ed_scroll_down", 0, JOY_AXIS_LEFT_Y, 1.0)
 
 func _register_player_controls(player: int, device: int, left: Key, right: Key, jump: Key, duck: Key, attack: Key, special: Key) -> void:
 	var action_prefix := "ed_p%d_" % player
@@ -485,6 +499,10 @@ func _request_art() -> void:
 	elif screen == Screen.SELECT:
 		for profile in roster:
 			paths.append(profile.portrait_path)
+	elif screen == Screen.CONGRATULATIONS:
+		paths.clear()
+		paths.append_array([Catalog.stage_path(stage_id), _selected_profile(0).sprite_sheet_path])
+		paths.append_array(congratulations.portrait_paths())
 	elif screen == Screen.MATCH:
 		var next := _next_opponent()
 		if next != null:
@@ -577,13 +595,42 @@ func _record_run_result(won: bool) -> void:
 
 ## After a match: the next opponent, the same one after a loss, or a new run.
 func _advance_run() -> void:
-	if run_over or run.is_complete():
-		run = null
-		title.skip_to_title()
-		_open_selection(Screen.TITLE)
+	if run_over:
+		_end_run()
+		return
+	if run.is_complete():
+		_congratulate()
 		return
 	selected_roster_indices[1] = roster.find(_find_fighter(run.remaining[0]))
 	_show_versus()
+
+func _end_run() -> void:
+	run = null
+	title.skip_to_title()
+	_open_selection(Screen.TITLE)
+
+## The winner goes home, and meets everyone they beat.
+func _congratulate() -> void:
+	var beaten: Array[FighterDefinition] = []
+	for fighter_id in run.beaten:
+		beaten.append(_find_fighter(fighter_id))
+	var winner := _selected_profile(0)
+	congratulations.open(winner, beaten)
+	_show_stage(winner.home_stage_id)
+	_show_screen(Screen.CONGRATULATIONS)
+
+func _process_congratulations(delta: float) -> void:
+	# Read both on each frame, so neither looks newly pressed later.
+	var confirmed := _edge_action("ed_confirm")
+	var cancelled := _edge_action("ed_cancel")
+	if confirmed or cancelled:
+		_end_run()
+		return
+	var footer := ("START" if _has_gamepad(0) else "ENTER") + "  NEW RUN"
+	if congratulations.scrolls():
+		footer += "     ↑ / ↓  SCROLL"
+	if congratulations.step(delta, Input.get_axis("ed_scroll_up", "ed_scroll_down"), footer):
+		_request_art()
 
 func _show_versus() -> void:
 	_load_home_stage()

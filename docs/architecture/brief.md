@@ -83,13 +83,13 @@ These laws must always be true:
 | --- | --- | --- |
 | Match | This fight, plus the next opponent and stage | About 190 MB, for any roster size |
 | Character select | Two sheets, the previewed stage, visible portraits | About 110 MB |
-| Congratulations | The player's sheet, portraits of the visible rows and one row on each side | About 45 MB |
+| Congratulations | The player's sheet and home stage, portraits of the visible rows and one row on each side | About 110 MB |
 
 These limits are for fighter and stage art only. Measured after slice 1 with the real renderer: all textures together use 169 to 175 MB on the title, character select, versus, and match screens (6 fighters). Slice 2 adds about 85 MB for the next fight.
 
 - **Next fight:** the loader starts to load the next opponent when a match starts. The versus screen stays until the art is ready.
 - **Character select:** the strip shows about 6 fighters and scrolls with the cursor that moved last. It also shows a position (`42 / 300`). A held button repeats. While a stage loads, the previous stage stays on screen.
-- **Congratulations:** 10 portraits in each row, with names. The grid scrolls by itself and starts again at the end. Up and down also scroll it.
+- **Congratulations:** 3 to 8 portraits in each row, with names: as large as fits without scrolling. A longer list scrolls by itself and starts again at the end. Up and down also scroll it.
 - **Missing art:** the game draws the fighter from the palette and shows `portrait_tag`, as it does now.
 
 ## Impact
@@ -118,8 +118,6 @@ Each slice ends in a game that works.
 3. **Congratulations.** *Check:* after the last win, the screen lists exactly the beaten fighters. With 300 entries, only the portraits near the visible rows are loaded.
 4. **Save and resume.** *Check:* close and reopen after a win and after a loss; the opponent and the continues are the same. Damaged file, removed fighter, and new fighter each behave as this brief says.
 5. **Character select for a large roster.** *Check:* with 300 entries, all tiles keep their size and both cursors can reach every fighter.
-
-Until slice 3 is ready, the last win shows a result banner and goes to character select.
 
 ## Tests
 

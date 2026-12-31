@@ -24,11 +24,6 @@ const SLIDE_DISTANCE := 160.0
 const FLASH_SECONDS := 0.9
 const PICK_TONE := 520.0
 const READY_TONE := 880.0
-const HEADING_SHADER := "shader_type canvas_item;
-varying float height;
-uniform float glyph_height;
-void vertex() { height = VERTEX.y / glyph_height; }
-void fragment() { COLOR.rgb = mix(vec3(1.0, 0.9, 0.1), vec3(1.0, 0.13, 0.05), clamp(height, 0.0, 1.0)); }"
 
 var _roster: Array[FighterDefinition] = []
 var _art: ArtLoader
@@ -48,19 +43,7 @@ func setup(roster: Array[FighterDefinition], art: ArtLoader) -> void:
 	_roster = roster
 	_art = art
 	add_child(_sound)
-	var heading := Label.new()
-	heading.text = HEADING
-	heading.add_theme_font_override("font", PixelUi.PixelFont)
-	heading.add_theme_font_size_override("font_size", HEADING_SIZE)
-	heading.position = Vector2(0, HEADING_TOP)
-	heading.size = Vector2(1280, HEADING_SIZE)
-	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	var gradient := ShaderMaterial.new()
-	gradient.shader = Shader.new()
-	gradient.shader.code = HEADING_SHADER
-	gradient.set_shader_parameter("glyph_height", float(HEADING_SIZE))
-	heading.material = gradient
-	add_child(heading)
+	add_child(PixelUi.heading(HEADING, HEADING_SIZE, HEADING_TOP))
 
 func _exit_tree() -> void:
 	_sound.stop()
