@@ -7,12 +7,25 @@ const StageBackdrop = preload("res://src/world/stage_backdrop.gd")
 const StageLayer = preload("res://src/data/stage_layer_definition.gd")
 const LARGE_ROSTER := 300
 const LARGE_ROSTER_FOLDER := "user://smoke_large_roster"
+const TEST_SAVE := "user://smoke_gauntlet.json"
 var failed := false
+var script_errors := ScriptErrors.new()
+
+## A script error stops a check half way, so it must fail the run as well.
+class ScriptErrors extends Logger:
+	var count := 0
+
+	func _log_error(_function: String, _file: String, _line: int, _code: String, _rationale: String, _editor_notify: bool, error_type: int, _backtraces: Array[ScriptBacktrace]) -> void:
+		if error_type == ERROR_TYPE_SCRIPT:
+			count += 1
 
 func _initialize() -> void:
+	OS.add_logger(script_errors)
 	call_deferred("_run_checks")
 
 func _run_checks() -> void:
+	var real_save := GauntletSave.new().path
+	var real_run := FileAccess.get_file_as_string(real_save) if FileAccess.file_exists(real_save) else ""
 	# First, while no other check holds art in the resource cache.
 	_check_art_on_demand()
 	_check_art_loader()
@@ -22,6 +35,8 @@ func _run_checks() -> void:
 	await _check_solo_run()
 	_check_solo_losses()
 	_check_large_congratulations()
+	_check_save_file()
+	_check_resume()
 	var fighters := Catalog.fighters()
 	var stages := _load_all_stages()
 	_check_catalog_id_validation()
@@ -73,15 +88,18 @@ func _run_checks() -> void:
 		_check_fighter_art(by_id[&"obama"])
 		_check_fighter_art(by_id[&"trump"])
 		_check_special_behaviors(by_id[&"obama"], by_id[&"trump"])
+	DirAccess.remove_absolute(TEST_SAVE)
+	_check((FileAccess.get_file_as_string(real_save) if FileAccess.file_exists(real_save) else "") == real_run, "The checks must not change the run of the player.")
 	# The audio thread releases the stopped menu cues.
 	await create_timer(0.3).timeout
-	quit(1 if failed else 0)
+	OS.remove_logger(script_errors)
+	quit(1 if failed or script_errors.count > 0 else 0)
 
 ## The roster must be able to grow to hundreds: only the art on screen is loaded.
 func _check_art_on_demand() -> void:
 	var roster := Catalog.fighters()
 	_check(_cached_art(roster).is_empty(), "Listing the roster must not load art: %s" % [_cached_art(roster)])
-	var game := (load("res://scenes/main.tscn") as PackedScene).instantiate() as MatchController
+	var game := _new_game()
 	get_root().add_child(game)
 	game.set_process(false)
 	_check_only_screen_art(game, "The title")
@@ -240,7 +258,7 @@ func _check_art_stage(stages: Array[StageDefinition], stage_id: StringName) -> v
 	_check(animated_layers == 3, "The %s stage needs crowd, joke, and runner animations." % stage_id)
 
 func _check_opening_flow() -> void:
-	var game := (load("res://scenes/main.tscn") as PackedScene).instantiate() as MatchController
+	var game := _new_game()
 	get_root().add_child(game)
 	game.set_process(false)
 	var title := game.title
@@ -337,8 +355,16 @@ func _check_run_rules() -> void:
 		orders[str(GauntletRun.start(&"a", &"b", ids, random).remaining)] = true
 	_check(orders.size() > 1, "The order after the first opponent must change between runs.")
 
-func _open_solo_select() -> MatchController:
+## A game that keeps its run in a test file and starts without one.
+func _new_game(keep_save: bool = false) -> MatchController:
 	var game := (load("res://scenes/main.tscn") as PackedScene).instantiate() as MatchController
+	game.save.path = TEST_SAVE
+	if not keep_save:
+		game.save.clear()
+	return game
+
+func _open_solo_select() -> MatchController:
+	var game := _new_game()
 	get_root().add_child(game)
 	game.set_process(false)
 	game.run_random.seed = 7
@@ -408,6 +434,128 @@ func _check_solo_run() -> void:
 	_tap(game, "ed_confirm")
 	_check(game.screen == MatchController.Screen.SELECT and game.run == null and not game.congratulations.visible, "The congratulations must lead to character select.")
 	await process_frame
+	game.free()
+
+func _check_save_file() -> void:
+	var save := GauntletSave.new()
+	save.path = "res://tests/fixtures/gauntlet_v1.json"
+	var old := save.load_run()
+	_check(old != null and old.player == &"lincoln" and old.beaten == ([&"trump", &"biden"] as Array[StringName]) and old.remaining == ([&"washington", &"obama", &"teddy"] as Array[StringName]) and old.continues == 2, "A version 1 save must stay readable.")
+	save.path = TEST_SAVE
+	for text in ["", "{", "[]", "{}", '{"version": 2, "player": "a", "beaten": [], "remaining": ["b"], "continues": 1}',
+			'{"version": 1, "player": "a", "beaten": ["b"], "remaining": ["b"], "continues": 1}',
+			'{"version": 1, "player": "a", "beaten": [], "remaining": ["a"], "continues": 1}',
+			'{"version": 1, "player": "a", "beaten": [], "remaining": [3], "continues": 1}',
+			'{"version": 1, "player": "a", "beaten": [], "remaining": ["b"], "continues": -1}',
+			'{"version": 1, "player": "a", "beaten": [], "continues": 1}']:
+		var file := FileAccess.open(TEST_SAVE, FileAccess.WRITE)
+		file.store_string(text)
+		file.close()
+		_check(save.load_run() == null, "A damaged save must be ignored: %s" % text)
+	save.path = "user://no_such_folder/gauntlet.json"
+	_check(not save.store(old), "A save that cannot be written must say so.")
+	# Save, reload, and change the roster at random: the run must stay whole.
+	save.path = TEST_SAVE
+	for sequence in range(40):
+		var random := RandomNumberGenerator.new()
+		random.seed = sequence
+		var everyone: Array[StringName] = []
+		for index in range(random.randi_range(4, 60)):
+			everyone.append(StringName("f%d" % index))
+		var run := GauntletRun.start(everyone[0], everyone[1], everyone, random)
+		for change in range(6):
+			for win in range(mini(random.randi_range(0, 5), run.remaining.size())):
+				run.record_win()
+			_check(save.store(run), "The run must be saved.")
+			var loaded := save.load_run()
+			_check(loaded.to_data() == run.to_data(), "Seed %d: a run must not change on disk." % sequence)
+			var roster := everyone.filter(func(id: StringName) -> bool: return id == run.player or random.randf() < 0.8)
+			if roster.size() < 2:
+				continue
+			var kept := loaded.remaining.filter(func(id: StringName) -> bool: return roster.has(id))
+			_check(loaded.reconcile(roster, random), "The run must go on while its fighter is in the roster.")
+			_check(loaded.remaining.slice(0, kept.size()) == kept, "Seed %d: a new roster must keep the order, with new fighters last." % sequence)
+			var members: Array[StringName] = [loaded.player]
+			members.append_array(loaded.beaten)
+			members.append_array(loaded.remaining)
+			members.sort()
+			roster.sort()
+			_check(members == roster, "Seed %d: a run must match the new roster." % sequence)
+			run = loaded
+		_check(not run.reconcile([&"someone_else"], random), "A run without its fighter must end.")
+	save.clear()
+	_check(not save.exists(), "Clear must delete the save.")
+
+## Closes the game without a warning, as a crash does, and opens it again.
+func _reopen(game: MatchController) -> MatchController:
+	game.free()
+	var next := _new_game(true)
+	get_root().add_child(next)
+	next.set_process(false)
+	next.title.skip_to_title()
+	next.title.confirm()
+	return next
+
+func _check_resume() -> void:
+	var game := _open_solo_select()
+	_check(game.screen == MatchController.Screen.SELECT, "Without a save, the title must lead to character select.")
+	_tap(game, "ed_confirm")
+	_reach_match(game)
+	_win_match(game, 0)
+	var expected := game.run.to_data()
+	game = _reopen(game)
+	_check(game.screen == MatchController.Screen.RESUME and game.resume.visible, "A saved run must be offered after the title.")
+	_tap(game, "ed_cancel")
+	_check(game.screen == MatchController.Screen.TITLE, "Cancel must go back to the title.")
+	game.title.confirm()
+	_tap(game, "ed_confirm")
+	_check(game.screen == MatchController.Screen.VERSUS and game.run.to_data() == expected, "Continue must bring back the run after a win.")
+	_reach_match(game)
+	_check(game.fighters[0].definition.fighter_id == game.run.player and game.fighters[1].definition.fighter_id == game.run.remaining[0], "Continue must bring back both fighters.")
+	_check(_shows_right_home_stage(game), "Continue must go to the opponent's home stage.")
+	_win_match(game, 1)
+	_check(game.run.continues == 2, "The loss must use a continue.")
+	game = _reopen(game)
+	_tap(game, "ed_confirm")
+	_check(game.run.continues == 2 and game.run.remaining[0] == expected.remaining[0], "To close the game after a loss must not give the continue back.")
+	game = _reopen(game)
+	_tap(game, "ed_scroll_down")
+	_tap(game, "ed_confirm")
+	_check(game.screen == MatchController.Screen.SELECT and game.save.load_run().continues == 2, "The choice of a new run must keep the old one until the fighters are confirmed.")
+	_tap(game, "ed_toggle_mode")
+	_tap(game, "ed_start_match")
+	_reach_match(game)
+	_win_match(game, 0)
+	_check(game.save.load_run().continues == 2, "Local versus must not touch the saved run.")
+	game = _reopen(game)
+	game.offered_run.continues = 0
+	_tap(game, "ed_confirm")
+	_reach_match(game)
+	_win_match(game, 1)
+	_check(game.run_over and not game.save.exists(), "Game over must delete the save.")
+	game = _reopen(game)
+	_check(game.screen == MatchController.Screen.SELECT, "Nothing may be offered after game over.")
+	_tap(game, "ed_confirm")
+	while not game.run.is_complete():
+		_reach_match(game)
+		_win_match(game, 0)
+		if not game.run.is_complete():
+			_tap(game, "ed_advance")
+	var beaten := game.run.beaten.duplicate()
+	game = _reopen(game)
+	_check(game.screen == MatchController.Screen.CONGRATULATIONS and game.run.beaten == beaten, "A complete run must open on its congratulations.")
+	_tap(game, "ed_confirm")
+	_check(game.screen == MatchController.Screen.SELECT and not game.save.exists(), "The end of the congratulations must delete the save.")
+	var gone := GauntletRun.start(&"nobody", &"obama", [&"nobody", &"obama"], RandomNumberGenerator.new())
+	game.save.store(gone)
+	game = _reopen(game)
+	_check(game.screen == MatchController.Screen.SELECT and not game.save.exists(), "A run whose fighter left the roster must be discarded.")
+	game.save.path = "user://no_such_folder/gauntlet.json"
+	_tap(game, "ed_confirm")
+	_reach_match(game)
+	_win_match(game, 0)
+	game._process(0.01)
+	_check(game.hud.detail.contains("RUN NOT SAVED") and game.run.beaten.size() == 1, "A failed save must show, and the run must go on.")
 	game.free()
 
 ## Every beaten fighter must come into view, and only the near ones may load.
@@ -492,7 +640,7 @@ func _tap_key(game: MatchController, keycode: Key) -> void:
 
 ## Plays from the title to a rematch with joypad events only.
 func _check_gamepad_flow() -> void:
-	var game := (load("res://scenes/main.tscn") as PackedScene).instantiate() as MatchController
+	var game := _new_game()
 	get_root().add_child(game)
 	game.set_process(false)
 	_check(_shows_right_home_stage(game), "The game must open on the right fighter's home stage.")

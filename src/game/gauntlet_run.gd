@@ -36,6 +36,46 @@ func record_loss() -> bool:
 	continues -= 1
 	return true
 
+## Makes a saved run agree with the present roster: fighters who left are
+## dropped, and new ones join the end. Returns false when the player's own
+## fighter left, because the run cannot go on.
+func reconcile(roster: Array[StringName], rng: RandomNumberGenerator) -> bool:
+	if not roster.has(player):
+		return false
+	var present := func(fighter_id: StringName) -> bool: return roster.has(fighter_id)
+	beaten = beaten.filter(present)
+	remaining = remaining.filter(present)
+	var added := roster.filter(func(fighter_id: StringName) -> bool:
+		return fighter_id != player and not beaten.has(fighter_id) and not remaining.has(fighter_id))
+	_shuffle(added, rng)
+	remaining.append_array(added)
+	return true
+
+func to_data() -> Dictionary:
+	return {"player": player, "beaten": beaten, "remaining": remaining, "continues": continues}
+
+## Returns null when the data is not a possible run.
+static func from_data(data: Dictionary) -> GauntletRun:
+	var run := GauntletRun.new()
+	var seen: Dictionary = {}
+	if not data.get("player") is String or not _is_whole_number(data.get("continues")):
+		return null
+	run.player = StringName(data["player"])
+	run.continues = int(data["continues"])
+	seen[run.player] = true
+	for part: Array in [["beaten", run.beaten], ["remaining", run.remaining]]:
+		if not data.get(part[0]) is Array:
+			return null
+		for fighter_id in data[part[0]]:
+			if not fighter_id is String or seen.has(StringName(fighter_id)):
+				return null
+			seen[StringName(fighter_id)] = true
+			part[1].append(StringName(fighter_id))
+	return run
+
+static func _is_whole_number(value: Variant) -> bool:
+	return (value is float or value is int) and value >= 0 and value == floorf(value)
+
 func is_complete() -> bool:
 	return remaining.is_empty()
 

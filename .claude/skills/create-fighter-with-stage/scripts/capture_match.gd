@@ -3,6 +3,7 @@ extends SceneTree
 # godot --path . --script <this file> --write-movie OUT/match.avi --fixed-fps 20 -- <fighter_id>
 # Stage animations follow the real clock, so this holds each frame back to real time.
 const FRAME_MSEC := 50  # one frame at --fixed-fps 20
+const RECORDING_SAVE := "user://recording_gauntlet.json"
 const MENU_LIMIT := 300  # frames allowed to reach the match
 
 var main: Node
@@ -19,6 +20,7 @@ func _initialize() -> void:
 		return
 	wanted = StringName(args[0])
 	main = load("res://scenes/main.tscn").instantiate()
+	main.save.path = RECORDING_SAVE  # keep the player's own run
 	root.add_child(main)
 
 func _process(_delta: float) -> bool:
@@ -81,6 +83,10 @@ func _loop_seconds(stage: Resource) -> float:
 		if layer.texture != null and layer.scroll_speed.x != 0.0:
 			longest = maxf(longest, layer.texture.get_width() / absf(layer.scroll_speed.x))
 	return longest
+
+func _finalize() -> void:
+	if FileAccess.file_exists(RECORDING_SAVE):
+		DirAccess.remove_absolute(RECORDING_SAVE)
 
 func _press(action: String) -> void:
 	for pressed in [true, false]:

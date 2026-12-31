@@ -35,7 +35,9 @@ The game starts in solo mode, against the CPU. Press V in character select to sw
 
 ### Solo run
 
-In solo mode you fight every other fighter, each on their home stage. The opponent that you pick is first, and the others follow in random order. After a win, Enter goes to the next fighter. After a loss, Enter uses a continue to try the same fighter again. You start with 3 continues, plus 1 for each 10 opponents; a loss with none left ends the run. When you beat the last fighter, a congratulations screen shows everyone you beat. A long list scrolls by itself, and Up / Down (or the D-pad or stick) also scrolls it. If you confirm fighters in character select during a run, a new run starts.
+In solo mode you fight every other fighter, each on their home stage. The opponent that you pick is first, and the others follow in random order. After a win, Enter goes to the next fighter. After a loss, Enter uses a continue to try the same fighter again. You start with 3 continues, plus 1 for each 10 opponents; a loss with none left ends the run. When you beat the last fighter, a congratulations screen shows everyone you beat. A long list scrolls by itself, and Up / Down (or the D-pad or stick) also scrolls it.
+
+The game saves the run at the start, after each win, and after each loss that uses a continue. When you open the game again, it offers to continue after the title. If you close the game during a match, you fight that match again. There is one saved run: when you confirm fighters for a new run, it replaces the old one. Local versus does not change it. The file is `gauntlet.json` in the Godot user data folder of the game.
 
 ### Rounds
 

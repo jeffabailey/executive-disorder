@@ -12,10 +12,10 @@ const HELP_SECONDS := 8.0
 const WALK_DEADZONE := 0.2
 ## The stick must tilt this far to count as a press, so walking does not duck or jump.
 const PRESS_DEADZONE := 0.5
-## The stage is dimmed behind character select and the congratulations.
+## The stage is dimmed behind the menus.
 const PREVIEW_TINT := Color(0.5, 0.5, 0.62)
 
-enum Screen { TITLE, SELECT, VERSUS, MATCH, CONGRATULATIONS }
+enum Screen { TITLE, SELECT, VERSUS, MATCH, CONGRATULATIONS, RESUME }
 
 @onready var backdrop: StageBackdrop = $StageBackdrop
 var fighters: Array[ExecutiveFighter] = []
@@ -34,6 +34,10 @@ var match_over := false
 ## The solo run; null in local versus.
 var run: GauntletRun
 var run_over := false
+var run_saved := true
+var save := GauntletSave.new()
+## The run that the resume screen offers.
+var offered_run: GauntletRun
 var run_random := RandomNumberGenerator.new()
 var winner_text := ""
 var announcer_text := "FIGHT!"
@@ -45,6 +49,7 @@ var title: TitleSequence
 var select_screen: SelectScreen
 var hud: MatchHud
 var congratulations: CongratulationsScreen
+var resume: ResumeScreen
 var players_ready: Array[bool] = [false, false]
 var cpu_enabled := true
 var selected_roster_indices := [0, 1]
@@ -73,7 +78,7 @@ func _ready() -> void:
 	title.z_index = 20
 	add_child(title)
 	title.setup(title_profiles[0], title_profiles[1], art)
-	title.started.connect(_open_selection.bind(Screen.TITLE))
+	title.started.connect(_leave_title)
 	select_screen = SelectScreen.new()
 	add_child(select_screen)
 	select_screen.setup(roster, art)
@@ -84,6 +89,9 @@ func _ready() -> void:
 	congratulations = CongratulationsScreen.new()
 	add_child(congratulations)
 	congratulations.setup(art)
+	resume = ResumeScreen.new()
+	add_child(resume)
+	resume.setup(art)
 	_show_screen(Screen.TITLE)
 	_finish_art()
 
@@ -117,6 +125,8 @@ func _process(delta: float) -> void:
 				_update_hud()
 		Screen.CONGRATULATIONS:
 			_process_congratulations(delta)
+		Screen.RESUME:
+			_process_resume()
 	queue_redraw()
 
 ## Starts a fresh match at once, without the title, select, or versus screens.
@@ -141,9 +151,61 @@ func _show_screen(next: Screen) -> void:
 		_update_hud()
 	if congratulations != null:
 		congratulations.visible = screen == Screen.CONGRATULATIONS
-	backdrop.modulate = PREVIEW_TINT if screen in [Screen.SELECT, Screen.CONGRATULATIONS] else Color.WHITE
+	if resume != null:
+		resume.visible = screen == Screen.RESUME
+	backdrop.modulate = PREVIEW_TINT if screen in [Screen.SELECT, Screen.CONGRATULATIONS, Screen.RESUME] else Color.WHITE
 	for fighter in fighters:
 		fighter.visible = screen == Screen.MATCH
+
+## A saved run comes before character select. One that is complete was closed
+## before the player left the congratulations, so it shows them again.
+func _leave_title() -> void:
+	offered_run = save.load_run()
+	if offered_run != null and not offered_run.reconcile(_roster_ids(), run_random):
+		save.clear()
+		offered_run = null
+	if offered_run == null:
+		_open_selection(Screen.TITLE)
+		return
+	selected_roster_indices[0] = roster.find(_find_fighter(offered_run.player))
+	if offered_run.is_complete():
+		_continue_run()
+		return
+	selected_roster_indices[1] = roster.find(_find_fighter(offered_run.remaining[0]))
+	var footer := "%s  SELECT     ↑ / ↓  CHOOSE     %s  BACK" % (["A", "B"] if _has_gamepad(0) else ["ENTER", "ESC"])
+	resume.open(_selected_profile(0), _selected_profile(1), _run_status(offered_run), footer)
+	_show_stage(_home_stage_id())
+	_show_screen(Screen.RESUME)
+
+func _process_resume() -> void:
+	# Read every button on each frame, so none of them looks newly pressed later.
+	var confirmed := _edge_action("ed_confirm")
+	var cancelled := _edge_action("ed_cancel")
+	var moved := [_edge_action("ed_scroll_up"), _edge_action("ed_scroll_down")]
+	if confirmed and resume.choice == ResumeScreen.Choice.CONTINUE:
+		_continue_run()
+	elif confirmed:
+		_open_selection(Screen.TITLE)
+	elif cancelled:
+		title.skip_to_title()
+		_show_screen(Screen.TITLE)
+	elif moved.has(true):
+		resume.change_choice()
+
+func _continue_run() -> void:
+	run = offered_run
+	run_over = false
+	cpu_enabled = true
+	_save_run()
+	if run.is_complete():
+		_congratulate()
+	else:
+		_show_versus()
+
+func _save_run() -> void:
+	run_saved = save.store(run)
+	if not run_saved:
+		push_warning("The run could not be saved: %s" % save.path)
 
 func _open_selection(return_screen: Screen) -> void:
 	select_return_screen = return_screen
@@ -215,7 +277,7 @@ func _update_hud() -> void:
 	hud.announcement = announcer_text if announcer_time > 0.0 else ""
 	hud.result = winner_text
 	hud.prompt = "PRESS %s FOR %s" % ["START" if _has_gamepad(0) else "ENTER", _next_step()]
-	hud.detail = _run_status() if match_over else ""
+	hud.detail = _run_status(run) if match_over else ""
 	hud.menu_keys = _match_menu_keys()
 	for player_index in range(2):
 		hud.special_hints[player_index] = _special_hint(player_index)
@@ -239,13 +301,15 @@ func _next_step() -> String:
 		return "THE CELEBRATION"
 	return "THE NEXT FIGHTER" if round_wins[0] > round_wins[1] else "ANOTHER TRY"
 
-func _run_status() -> String:
-	if run == null:
+func _run_status(shown: GauntletRun) -> String:
+	if shown == null:
 		return ""
-	var progress := "%d OF %d BEATEN" % [run.beaten.size(), run.opponent_count()]
-	if run.is_complete():
-		return progress
-	return "%s     %d %s LEFT" % [progress, run.continues, "CONTINUE" if run.continues == 1 else "CONTINUES"]
+	var parts: Array[String] = ["%d OF %d BEATEN" % [shown.beaten.size(), shown.opponent_count()]]
+	if not shown.is_complete():
+		parts.append("%d %s LEFT" % [shown.continues, "CONTINUE" if shown.continues == 1 else "CONTINUES"])
+	if not run_saved:
+		parts.append("RUN NOT SAVED")
+	return "     ".join(parts)
 
 func _match_help() -> Array[String]:
 	var lines: Array[String] = [GAMEPAD_HELP if _has_gamepad(0) else "A / D MOVE  W JUMP  S DUCK  F STRIKE"]
@@ -577,12 +641,16 @@ func _finish_round(winner_index: int) -> void:
 	else:
 		winner_text = "%s TAKES ROUND %d!" % [winner.definition.display_name, round_number]
 
-func _start_run() -> void:
+func _roster_ids() -> Array[StringName]:
 	var ids: Array[StringName] = []
 	for profile in roster:
 		ids.append(profile.fighter_id)
-	run = GauntletRun.start(_selected_profile(0).fighter_id, _selected_profile(1).fighter_id, ids, run_random)
+	return ids
+
+func _start_run() -> void:
+	run = GauntletRun.start(_selected_profile(0).fighter_id, _selected_profile(1).fighter_id, _roster_ids(), run_random)
 	run_over = false
+	_save_run()
 
 func _record_run_result(won: bool) -> void:
 	if won:
@@ -592,6 +660,10 @@ func _record_run_result(won: bool) -> void:
 	elif not run.record_loss():
 		run_over = true
 		winner_text = "GAME OVER"
+		save.clear()
+		return
+	# Save a loss at once too: to close the game must not give the continue back.
+	_save_run()
 
 ## After a match: the next opponent, the same one after a loss, or a new run.
 func _advance_run() -> void:
@@ -606,6 +678,7 @@ func _advance_run() -> void:
 
 func _end_run() -> void:
 	run = null
+	save.clear()
 	title.skip_to_title()
 	_open_selection(Screen.TITLE)
 
@@ -758,7 +831,7 @@ func _select_footer() -> String:
 	var gamepad := _has_gamepad(0)
 	var parts: Array[String] = []
 	if cpu_enabled:
-		parts.append(("START" if gamepad else "ENTER") + ("  FIGHT" if run == null else "  NEW RUN"))
+		parts.append(("START" if gamepad else "ENTER") + ("  NEW RUN" if run != null or save.exists() else "  FIGHT"))
 	elif not gamepad:
 		parts.append("ENTER  FIGHT NOW")
 	parts.append(("R3" if gamepad else "V") + ("  SWITCH TO 2 PLAYERS" if cpu_enabled else "  SWITCH TO CPU"))
