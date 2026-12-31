@@ -88,7 +88,7 @@ These laws must always be true:
 These limits are for fighter and stage art only. Measured after slice 1 with the real renderer: all textures together use 169 to 175 MB on the title, character select, versus, and match screens (6 fighters). Slice 2 adds about 85 MB for the next fight.
 
 - **Next fight:** the loader starts to load the next opponent when a match starts. The versus screen stays until the art is ready.
-- **Character select:** the strip shows about 6 fighters and scrolls with the cursor that moved last. It also shows a position (`42 / 300`). A held button repeats. While a stage loads, the previous stage stays on screen.
+- **Character select:** the strip shows 6 fighters and scrolls with the cursor that moved last; an arrow points to the other cursor when it is out of view. Each player sees a position (`42 / 300`). A held button repeats, slowly at first and then fast. While a stage loads, the previous stage stays on screen.
 - **Congratulations:** 3 to 8 portraits in each row, with names: as large as fits without scrolling. A longer list scrolls by itself and starts again at the end. Up and down also scroll it.
 - **Missing art:** the game draws the fighter from the palette and shows `portrait_tag`, as it does now.
 

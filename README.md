@@ -29,7 +29,7 @@ godot --path .
 | Lock in (local versus) | F | K |
 | CPU / local versus | C, then V | C, then V |
 
-The game opens with an arcade-style sequence: a street face-off, a camera climb, and the title screen. It repeats until you start. Press Enter (or Start) to skip to the title, and again to open character select. Character select previews the home stage of the fighter on the right. Enter confirms the fighters and shows the versus screen; press it again to skip that. In local versus, each player locks in a fighter and the match starts when both are ready; Enter starts it at once, and Escape unlocks. Escape goes back to the title, or to the match if you opened character select during one. The match uses the home stage of the fighter on the right; F1 changes the scene.
+The game opens with an arcade-style sequence: a street face-off, a camera climb, and the title screen. It repeats until you start. Press Enter (or Start) to skip to the title, and again to open character select. Character select previews the home stage of the fighter on the right. Hold a choose button to move fast through a large roster. Enter confirms the fighters and shows the versus screen; press it again to skip that. In local versus, each player locks in a fighter and the match starts when both are ready; Enter starts it at once, and Escape unlocks. Escape goes back to the title, or to the match if you opened character select during one. The match uses the home stage of the fighter on the right; F1 changes the scene.
 
 The game starts in solo mode, against the CPU. Press V in character select to switch to local two-player mode.
 

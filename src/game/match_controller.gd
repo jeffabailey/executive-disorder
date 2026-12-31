@@ -5,6 +5,11 @@ const Fighter = preload("res://src/actors/fighter.gd")
 const Catalog = preload("res://src/data/content_catalog.gd")
 const VersusLabel = preload("res://content/title/versus.png")
 const GAMEPAD_HELP := "STICK MOVE  A JUMP  B DUCK  X STRIKE"
+## A held button moves through the roster: slowly at first, then fast.
+const REPEAT_DELAY := 0.4
+const REPEAT_SECONDS := 0.1
+const FAST_REPEAT_AFTER := 1.5
+const FAST_REPEAT_SECONDS := 0.03
 const VERSUS_SECONDS := 2.6
 const ROUND_SECONDS := 99.0
 ## The controls show this long at the start of a match.
@@ -58,6 +63,8 @@ var selection_backup_stage: StringName
 var selection_backup_cpu := true
 var _announce_stage := false
 var _key_was_down: Dictionary = {}
+## Action to [seconds held, seconds until the next repeat].
+var _held: Dictionary = {}
 
 func _ready() -> void:
 	backdrop.z_index = -10
@@ -109,7 +116,7 @@ func _process(delta: float) -> void:
 			else:
 				title.step(delta)
 		Screen.SELECT:
-			_process_selection()
+			_process_selection(delta)
 			_update_select_status()
 			select_screen.step(delta)
 		Screen.VERSUS:
@@ -460,8 +467,26 @@ func _edge_action(action: String) -> bool:
 	_key_was_down[action] = down
 	return down and not was_down
 
+## True on a press, and again and again while the button stays down.
+func _repeat_action(action: String, delta: float) -> bool:
+	if _edge_action(action):
+		_held[action] = [0.0, REPEAT_DELAY]
+		return true
+	if not _key_was_down[action]:
+		_held.erase(action)
+	if not _held.has(action):
+		return false
+	var hold: Array = _held[action]
+	hold[0] += delta
+	hold[1] -= delta
+	if hold[1] > 0.0:
+		return false
+	hold[1] = FAST_REPEAT_SECONDS if hold[0] > FAST_REPEAT_AFTER else REPEAT_SECONDS
+	return true
+
 ## A button held across a change of screen or round must not act again there.
 func _ignore_held_buttons() -> void:
+	_held.clear()
 	for action in InputMap.get_actions():
 		if action.begins_with("ed_"):
 			_key_was_down[String(action)] = Input.is_action_pressed(action)
@@ -561,8 +586,7 @@ func _request_art() -> void:
 		for profile in title_profiles:
 			paths.append(profile.sprite_sheet_path)
 	elif screen == Screen.SELECT:
-		for profile in roster:
-			paths.append(profile.portrait_path)
+		paths.append_array(select_screen.portrait_paths())
 	elif screen == Screen.CONGRATULATIONS:
 		paths.clear()
 		paths.append_array([Catalog.stage_path(stage_id), _selected_profile(0).sprite_sheet_path])
@@ -740,18 +764,18 @@ func _resolve_grounded_spacing() -> void:
 		fighters[1].position.x = left_x
 		fighters[0].position.x = left_x + 64.0
 
-func _process_selection() -> void:
+func _process_selection(delta: float) -> void:
 	if roster.is_empty():
 		return
-	if _edge_action("ed_p1_select_prev"):
+	if _repeat_action("ed_p1_select_prev", delta):
 		_cycle_selection(0, -1)
-	if _edge_action("ed_p1_select_next"):
+	if _repeat_action("ed_p1_select_next", delta):
 		_cycle_selection(0, 1)
-	if _edge_action("ed_p2_select_prev"):
+	if _repeat_action("ed_p2_select_prev", delta):
 		_cycle_selection(1, -1)
-	if _edge_action("ed_p2_select_next"):
+	if _repeat_action("ed_p2_select_next", delta):
 		_cycle_selection(1, 1)
-	var opponent_step := int(_edge_action("ed_opponent_next")) - int(_edge_action("ed_opponent_prev"))
+	var opponent_step := int(_repeat_action("ed_opponent_next", delta)) - int(_repeat_action("ed_opponent_prev", delta))
 	if cpu_enabled and opponent_step != 0:
 		_cycle_selection(1, opponent_step)
 	if _edge_action("ed_toggle_mode"):

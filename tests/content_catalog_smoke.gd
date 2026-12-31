@@ -37,6 +37,8 @@ func _run_checks() -> void:
 	_check_large_congratulations()
 	_check_save_file()
 	_check_resume()
+	_check_large_select()
+	_check_held_select()
 	var fighters := Catalog.fighters()
 	var stages := _load_all_stages()
 	_check_catalog_id_validation()
@@ -434,6 +436,68 @@ func _check_solo_run() -> void:
 	_tap(game, "ed_confirm")
 	_check(game.screen == MatchController.Screen.SELECT and game.run == null and not game.congratulations.visible, "The congratulations must lead to character select.")
 	await process_frame
+	game.free()
+
+func _check_large_select() -> void:
+	for count in [2, 6, 7, LARGE_ROSTER]:
+		var roster: Array[FighterDefinition] = []
+		for index in range(count):
+			var fighter := FighterDefinition.new()
+			fighter.portrait_path = "portrait_%d" % index
+			roster.append(fighter)
+		var screen := SelectScreen.new()
+		get_root().add_child(screen)
+		screen.setup(roster, ArtLoader.new())
+		screen.open([0, 1])
+		var area := Rect2(380, 590, 520, 90)
+		for pick in range(count) + range(count - 1, -1, -1):
+			screen.change_pick(0, pick)
+			var tile := screen._tile_rect(pick)
+			var paths := screen.portrait_paths()
+			if not area.encloses(tile) or tile.size.x != SelectScreen.TILE_SIZE or not paths.has(roster[pick].portrait_path):
+				_check(false, "Fighter %d of %d must be in the strip at full size." % [pick + 1, count])
+				break
+			_check(paths.size() <= SelectScreen.VISIBLE_TILES + 2, "Character select may load only the portraits near the strip, not %d." % paths.size())
+			_check(area.encloses(screen._tile_rect(screen._first_tile)) and area.encloses(screen._tile_rect(screen._last_tile())), "The strip must stay between the hints.")
+		screen.free()
+
+func _check_held_select() -> void:
+	var game := _open_solo_select()
+	# The six real fighters, repeated, so that the loader finds the art.
+	var real := game.roster
+	var many: Array[FighterDefinition] = []
+	for index in range(LARGE_ROSTER):
+		many.append(real[index % real.size()])
+	game.roster = many
+	game.select_screen._roster = many
+	game.selected_roster_indices = [0, 150]
+	game.select_screen.open(game.selected_roster_indices)
+	Input.action_press("ed_p1_select_next")
+	game._process(0.01)
+	_check(game.selected_roster_indices[0] == 1, "A press must move one fighter.")
+	for frame in range(20):
+		game._process(1.0 / 60.0)
+	_check(game.selected_roster_indices[0] == 1, "A short press must not repeat.")
+	var visited: Dictionary = {}
+	var seconds := 0.0
+	while visited.size() < LARGE_ROSTER - 1 and seconds < 30.0:
+		seconds += 1.0 / 60.0
+		game._process(1.0 / 60.0)
+		visited[game.selected_roster_indices[0]] = true
+	_check(visited.size() >= LARGE_ROSTER - 1 and seconds < 15.0, "A held button must reach every fighter in 15 seconds, not %d in %.1f." % [visited.size(), seconds])
+	Input.action_release("ed_p1_select_next")
+	game._process(0.01)
+	var stopped: int = game.selected_roster_indices[0]
+	for frame in range(60):
+		game._process(1.0 / 60.0)
+	_check(game.selected_roster_indices[0] == stopped, "A released button must stop.")
+	# A button held from another screen must not start to repeat.
+	Input.action_press("ed_p1_select_next")
+	game._show_screen(MatchController.Screen.SELECT)
+	for frame in range(60):
+		game._process(1.0 / 60.0)
+	_check(game.selected_roster_indices[0] == stopped, "A button held from another screen must not move the cursor.")
+	Input.action_release("ed_p1_select_next")
 	game.free()
 
 func _check_save_file() -> void:
