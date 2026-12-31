@@ -2,35 +2,43 @@ class_name ContentCatalog
 extends RefCounted
 ## Folder-backed content discovery. New definitions are picked up by filename;
 ## existing match and actor code does not need a roster-sized switch statement.
+## The catalog loads no art: fighters name their art by path and stage ID.
 
-static func fighters() -> Array[FighterDefinition]:
+const FIGHTER_FOLDER := "res://content/fighters"
+const STAGE_FOLDER := "res://content/stages"
+
+static func fighters(folder: String = FIGHTER_FOLDER) -> Array[FighterDefinition]:
 	var result: Array[FighterDefinition] = []
 	var seen_ids: Dictionary = {}
-	for resource in _load_resources("res://content/fighters", "FighterDefinition"):
-		var fighter := resource as FighterDefinition
-		if fighter.special_move == null or fighter.home_stage == null or fighter.max_health <= 0:
-			push_error("Fighter '%s' needs a move, home stage, and positive health." % fighter.fighter_id)
+	for file_id in _content_ids(folder):
+		var fighter := load(_content_path(folder, file_id)) as FighterDefinition
+		if fighter == null:
 			continue
-		var id_error := _content_id_error(fighter.fighter_id, seen_ids, "fighter")
-		if id_error.is_empty():
+		var error := _content_id_error(fighter.fighter_id, seen_ids, "fighter")
+		if error.is_empty():
+			error = _fighter_error(fighter, file_id)
+		if error.is_empty():
 			seen_ids[fighter.fighter_id] = true
 			result.append(fighter)
 		else:
-			push_error(id_error)
+			push_error(error)
 	return result
 
-static func stages() -> Array[StageDefinition]:
-	var result: Array[StageDefinition] = []
-	var seen_ids: Dictionary = {}
-	for resource in _load_resources("res://content/stages", "StageDefinition"):
-		var stage := resource as StageDefinition
-		var id_error := _content_id_error(stage.stage_id, seen_ids, "stage")
-		if id_error.is_empty():
-			seen_ids[stage.stage_id] = true
-			result.append(stage)
-		else:
-			push_error(id_error)
-	return result
+## The stage IDs, from the file names. Loading a stage also loads its art.
+static func stage_ids() -> Array[StringName]:
+	return _content_ids(STAGE_FOLDER)
+
+static func stage_path(stage_id: StringName) -> String:
+	return _content_path(STAGE_FOLDER, stage_id)
+
+static func _fighter_error(fighter: FighterDefinition, file_id: StringName) -> String:
+	if fighter.fighter_id != file_id:
+		return "Fighter '%s' must be in the file %s.tres, not %s.tres." % [fighter.fighter_id, fighter.fighter_id, file_id]
+	if fighter.special_move == null or fighter.max_health <= 0:
+		return "Fighter '%s' needs a move and positive health." % fighter.fighter_id
+	if not ResourceLoader.exists(stage_path(fighter.home_stage_id)):
+		return "Fighter '%s' needs a home stage: there is no %s." % [fighter.fighter_id, stage_path(fighter.home_stage_id)]
+	return ""
 
 static func _content_id_error(content_id: StringName, seen_ids: Dictionary, content_kind: String) -> String:
 	var normalized_id := str(content_id).strip_edges()
@@ -40,19 +48,17 @@ static func _content_id_error(content_id: StringName, seen_ids: Dictionary, cont
 		return "Duplicate %s ID: %s" % [content_kind, normalized_id]
 	return ""
 
-static func _load_resources(folder: String, expected_class: String) -> Array:
-	var loaded: Array = []
-	var directory := DirAccess.open(folder)
-	if directory == null:
-		push_error("Could not read content folder: %s" % folder)
-		return loaded
-	var filenames := directory.get_files()
-	filenames.sort()
-	for filename in filenames:
-		if not filename.ends_with(".tres"):
-			continue
-		var resource := load(folder.path_join(filename))
-		if resource != null and resource.get_class() == "Resource" and resource.get_script() != null and resource.get_script().get_global_name() == expected_class:
-			loaded.append(resource)
-	return loaded
+static func _content_path(folder: String, content_id: StringName) -> String:
+	return folder.path_join("%s.tres" % content_id)
 
+## ResourceLoader also finds the files of an exported game, which are renamed.
+static func _content_ids(folder: String) -> Array[StringName]:
+	var filenames := ResourceLoader.list_directory(folder)
+	if filenames.is_empty():
+		push_error("Could not find content in the folder: %s" % folder)
+	filenames.sort()
+	var ids: Array[StringName] = []
+	for filename in filenames:
+		if filename.ends_with(".tres"):
+			ids.append(StringName(filename.get_basename()))
+	return ids

@@ -83,11 +83,15 @@ def main():
     (args.game / move_path).write_text(resource(
         "SpecialMoveDefinition", [("Script", "src/data/special_move_definition.gd")], [(k, value(k, v)) for k, v in move.items()]))
     externals = [
-        ("Script", "src/data/fighter_definition.gd"), ("Resource", move_path), ("Resource", f"content/stages/{stage_id}.tres"),
-        ("Texture2D", f"content/fighters/{fighter_id}/sheet.png"), ("Texture2D", f"content/fighters/{fighter_id}/portrait.png"),
+        ("Script", "src/data/fighter_definition.gd"), ("Resource", move_path),
     ]
-    links = [("special_move", 2), ("home_stage", 3), ("sprite_sheet", 4), ("portrait", 5)]
-    fields = [(k, value(k, v)) for k, v in fighter.items()] + [(k, f'ExtResource("{n}")') for k, n in links]
+    # The art and the stage go in by name, so the catalog can list hundreds of fighters without loading them.
+    fields = [(k, value(k, v)) for k, v in fighter.items()] + [
+        ("special_move", 'ExtResource("2")'),
+        ("home_stage_id", f'&"{stage_id}"'),
+        ("sprite_sheet_path", f'"res://content/fighters/{fighter_id}/sheet.png"'),
+        ("portrait_path", f'"res://content/fighters/{fighter_id}/portrait.png"'),
+    ]
     (args.game / fighter_path).write_text(resource("FighterDefinition", externals, fields))
     print(f"wrote {fighter_path}, {move_path}, content/fighters/{fighter_id}/sheet.png and portrait.png")
 

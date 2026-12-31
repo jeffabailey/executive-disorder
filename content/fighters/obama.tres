@@ -1,18 +1,15 @@
-[gd_resource type="Resource" script_class="FighterDefinition" load_steps=6 format=3]
+[gd_resource type="Resource" script_class="FighterDefinition" load_steps=3 format=3]
 
 [ext_resource type="Script" path="res://src/data/fighter_definition.gd" id="1"]
 [ext_resource type="Resource" path="res://content/moves/obamacare_sweep.tres" id="2"]
-[ext_resource type="Resource" path="res://content/stages/capital_plaza.tres" id="3"]
-[ext_resource type="Texture2D" path="res://content/fighters/obama/sheet.png" id="4"]
-[ext_resource type="Texture2D" path="res://content/fighters/obama/portrait.png" id="5"]
 
 [resource]
 script = ExtResource("1")
 fighter_id = &"obama"
 display_name = "OBAMA"
 title = "THE COMMUNITY ORGANIZER"
-sprite_sheet = ExtResource("4")
-portrait = ExtResource("5")
+sprite_sheet_path = "res://content/fighters/obama/sheet.png"
+portrait_path = "res://content/fighters/obama/portrait.png"
 suit_color = Color(0.77, 0.61, 0.38, 1)
 accent_color = Color(0.2, 0.77, 0.96, 1)
 skin_color = Color(0.37, 0.22, 0.16, 1)
@@ -25,5 +22,5 @@ walk_speed = 255.0
 jump_velocity = 535.0
 basic_damage = 8
 special_move = ExtResource("2")
-home_stage = ExtResource("3")
+home_stage_id = &"capital_plaza"
 

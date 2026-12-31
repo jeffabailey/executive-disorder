@@ -4,6 +4,14 @@
 
 Godot project files live at the root. GDScript modules are under `src/`, content resources under `content/`, the main scene under `scenes/`, and smoke tests under `tests/`. Keep `.godot/` generated state and local-only configuration out of source control.
 
+## Scale
+
+This game must scale to hundreds of fighters, each with a home stage. Apply this to every design and change:
+
+- Do not load all sprite sheets or stages at once. One fighter with its stage uses about 85 MB of decoded textures. Load only what the current screen needs.
+- Do not add code, lists, or `match` branches for individual fighters. Content comes from the resource files.
+- Screens that show the roster must work with hundreds of entries (scroll or page), not only with the current count.
+
 ## Build, Test, and Development
 
 Use Godot 4.8. Run the game with `godot --path .`. Run the resource smoke test with `godot --headless --path . --script res://tests/content_catalog_smoke.gd`, then verify the scene starts with `godot --headless --path . --quit-after 5`. There is no separate formatter or linter configured. Do not claim a check passed unless you ran it.

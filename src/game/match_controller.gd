@@ -20,8 +20,11 @@ enum Screen { TITLE, SELECT, VERSUS, MATCH }
 @onready var backdrop: StageBackdrop = $StageBackdrop
 var fighters: Array[ExecutiveFighter] = []
 var roster: Array[FighterDefinition] = []
-var stages: Array[StageDefinition] = []
-var stage_index := 0
+var stage_ids: Array[StringName] = []
+## The chosen stage. The backdrop follows when the art of the stage is here.
+var stage_id: StringName
+var art := ArtLoader.new()
+var title_profiles: Array[FighterDefinition] = []
 var elapsed := 0.0
 var round_number := 1
 var round_wins: Array[int] = [0, 0]
@@ -41,38 +44,47 @@ var players_ready: Array[bool] = [false, false]
 var cpu_enabled := true
 var selected_roster_indices := [0, 1]
 var selection_backup_indices: Array = []
-var selection_backup_stage := 0
+var selection_backup_stage: StringName
+var _announce_stage := false
 var _key_was_down: Dictionary = {}
 
 func _ready() -> void:
 	backdrop.z_index = -10
 	_register_controls()
 	roster = Catalog.fighters()
-	stages = Catalog.stages()
-	if roster.size() < 2 or stages.is_empty():
+	stage_ids = Catalog.stage_ids()
+	if roster.size() < 2 or stage_ids.is_empty():
 		push_error("Executive Disorder needs at least two fighter resources and one stage resource.")
 		return
 	var obama := _find_fighter(&"obama")
 	var trump := _find_fighter(&"trump")
 	selected_roster_indices[0] = roster.find(obama) if obama != null else 0
 	selected_roster_indices[1] = roster.find(trump) if trump != null else mini(1, roster.size() - 1)
+	title_profiles = [_selected_profile(0), _selected_profile(1)]
 	_load_home_stage()
 	_spawn_fighters()
 	title = TitleSequence.new()
 	title.z_index = 20
 	add_child(title)
-	title.setup(_selected_profile(0), _selected_profile(1))
+	title.setup(title_profiles[0], title_profiles[1], art)
 	title.started.connect(_open_selection.bind(Screen.TITLE))
 	select_screen = SelectScreen.new()
 	add_child(select_screen)
-	select_screen.setup(roster)
+	select_screen.setup(roster, art)
 	hud = MatchHud.new()
 	hud.z_index = 3
+	hud.art = art
 	add_child(hud)
 	_show_screen(Screen.TITLE)
+	_finish_art()
+
+func _exit_tree() -> void:
+	art.release()
 
 func _process(delta: float) -> void:
 	elapsed += delta
+	art.poll()
+	_apply_stage()
 	match screen:
 		Screen.TITLE:
 			if _edge_action("ed_confirm"):
@@ -85,7 +97,8 @@ func _process(delta: float) -> void:
 			select_screen.step(delta)
 		Screen.VERSUS:
 			versus_time = maxf(0.0, versus_time - delta)
-			if versus_time <= 0.0 or _edge_action("ed_confirm"):
+			# The versus screen stays until the art of the match is here.
+			if (versus_time <= 0.0 or _edge_action("ed_confirm")) and art.is_settled():
 				begin_match()
 		Screen.MATCH:
 			if _fighters_requested():
@@ -102,6 +115,9 @@ func begin_match() -> void:
 
 func _show_screen(next: Screen) -> void:
 	screen = next
+	_request_art()
+	if screen == Screen.MATCH:
+		_finish_art()
 	_ignore_held_buttons()
 	if title != null:
 		title.visible = screen == Screen.TITLE
@@ -117,10 +133,10 @@ func _show_screen(next: Screen) -> void:
 func _open_selection(return_screen: Screen) -> void:
 	select_return_screen = return_screen
 	selection_backup_indices = selected_roster_indices.duplicate()
-	selection_backup_stage = stage_index
+	selection_backup_stage = stage_id
 	players_ready = [false, false]
 	select_screen.open(selected_roster_indices)
-	_show_stage(_home_stage_index())
+	_show_stage(_home_stage_id())
 	_update_select_status()
 	_show_screen(Screen.SELECT)
 
@@ -138,7 +154,7 @@ func _process_match(delta: float) -> void:
 		if round_seconds <= 0.0:
 			_finish_round(_time_winner())
 	if _edge_action("ed_change_stage"):
-		_load_stage((stage_index + 1) % stages.size())
+		_load_stage(stage_ids[(stage_ids.find(stage_id) + 1) % stage_ids.size()])
 	if _edge(KEY_R, "reset"):
 		_reset_match()
 	if _edge_action("ed_advance") and round_finished:
@@ -381,11 +397,13 @@ func _spawn_fighters() -> void:
 		return
 	var left := Fighter.new() as ExecutiveFighter
 	left.name = "PlayerOne"
+	left.art = art
 	left.z_index = 2
 	add_child(left)
 	left.setup(first, 1, Vector2(420, 594), 1.0)
 	var right := Fighter.new() as ExecutiveFighter
 	right.name = "PlayerTwo"
+	right.art = art
 	right.z_index = 2
 	add_child(right)
 	right.setup(second, 2, Vector2(860, 594), -1.0)
@@ -396,22 +414,49 @@ func _spawn_fighters() -> void:
 
 ## The fighter on the right defends their home stage.
 func _load_home_stage() -> void:
-	_load_stage(_home_stage_index())
+	_load_stage(_home_stage_id())
 
-func _home_stage_index() -> int:
-	return maxi(0, stages.find(_selected_profile(1).home_stage))
+func _home_stage_id() -> StringName:
+	return _selected_profile(1).home_stage_id
 
-func _load_stage(index: int) -> void:
-	if stages.is_empty():
+func _load_stage(wanted: StringName) -> void:
+	_show_stage(wanted)
+	_announce_stage = true
+	_apply_stage()
+
+func _show_stage(wanted: StringName) -> void:
+	stage_id = wanted
+	_announce_stage = false
+	_request_art()
+	_apply_stage()
+
+## Changes the backdrop when the chosen stage is loaded; until then, the
+## previous stage stays on screen.
+func _apply_stage() -> void:
+	var stage := art.stage(Catalog.stage_path(stage_id))
+	if stage == null:
 		return
-	_show_stage(index)
-	announcer_text = backdrop.definition.display_name
-	announcer_time = 1.65
+	if backdrop.definition != stage:
+		backdrop.definition = stage
+		backdrop.queue_redraw()
+	if _announce_stage:
+		_announce_stage = false
+		announcer_text = stage.display_name
+		announcer_time = 1.65
 
-func _show_stage(index: int) -> void:
-	stage_index = posmod(index, stages.size())
-	backdrop.definition = stages[stage_index]
-	backdrop.queue_redraw()
+## Names all the art that the current screen shows; the loader releases the rest.
+func _request_art() -> void:
+	var paths: Array[String] = [Catalog.stage_path(stage_id)]
+	var profiles := title_profiles if screen == Screen.TITLE else ([_selected_profile(0), _selected_profile(1)] as Array[FighterDefinition])
+	for profile in profiles:
+		paths.append(profile.sprite_sheet_path)
+	for profile in roster if screen == Screen.SELECT else profiles:
+		paths.append(profile.portrait_path)
+	art.keep(paths)
+
+func _finish_art() -> void:
+	art.finish()
+	_apply_stage()
 
 func _find_fighter(fighter_id: StringName) -> FighterDefinition:
 	for profile in roster:
@@ -426,6 +471,7 @@ func _reset_match() -> void:
 	match_over = false
 	winner_text = ""
 	round_seconds = ROUND_SECONDS
+	_announce_stage = false
 	announcer_text = "FIGHT!"
 	announcer_time = 1.4
 	_ignore_held_buttons()
@@ -541,7 +587,9 @@ func _cycle_selection(player_index: int, direction: int) -> void:
 	selected_roster_indices[player_index] = posmod(selected_roster_indices[player_index] + direction, roster.size())
 	select_screen.change_pick(player_index, selected_roster_indices[player_index])
 	if player_index == 1:
-		_show_stage(_home_stage_index())
+		_show_stage(_home_stage_id())
+	else:
+		_request_art()
 
 func _update_select_status() -> void:
 	var labels: Array[String] = ["PLAYER 1", "CPU" if cpu_enabled else "PLAYER 2"]
@@ -604,10 +652,11 @@ func _draw_versus_screen() -> void:
 		_draw_center_label(backdrop.definition.display_name, 672, 24, Color(1, 0.88, 0.52), 1.0)
 
 func _draw_roster_portrait(profile: FighterDefinition, center: Vector2) -> void:
-	if profile.portrait != null:
+	var portrait := art.texture(profile.portrait_path)
+	if portrait != null:
 		var frame := Rect2(center - Vector2(44, 44), Vector2(88, 88))
 		draw_rect(frame, profile.accent_color.darkened(0.55))
-		draw_texture_rect(profile.portrait, frame, false)
+		draw_texture_rect(portrait, frame, false)
 		draw_rect(frame, profile.accent_color, false, 2.0)
 		return
 	draw_circle(center, 46.0, Color(profile.accent_color, 0.12))

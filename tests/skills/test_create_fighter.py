@@ -147,6 +147,11 @@ def test_write_makes_consistent_resources_with_typed_values(built, game, tmp_pat
     assert set(re.findall(r'ExtResource\("(\d+)"\)', fighter)) == {number for _, number in declared}
     assert f"load_steps={len(declared) + 1} " in fighter
     assert all((game / name).exists() for name, _ in declared if name.startswith("content/"))
+    assert "Texture2D" not in fighter and "content/stages/" not in fighter, "linked art would load with the whole roster"
+    assert 'home_stage_id = &"mar_a_lago"' in fighter
+    for name, art in (("sprite_sheet_path", "sheet"), ("portrait_path", "portrait")):
+        assert f'{name} = "res://content/fighters/trump/{art}.png"' in fighter
+        assert (game / f"content/fighters/trump/{art}.png").exists()
     assert 'fighter_id = &"trump"' in fighter and "walk_speed = 235.0" in fighter
     assert re.search(r"suit_color = Color\(0\.059, 0\.102, 0\.200, 1\)", fighter)
     assert 'attack_kind = "projectile"' in (game / "content/moves/maga_attack.tres").read_text()

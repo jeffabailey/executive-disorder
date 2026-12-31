@@ -72,7 +72,7 @@ Follow "Upload and place the frames" in `references/canva.md`. Text goes in as n
 python3 "${CLAUDE_SKILL_DIR}/scripts/write_stage.py" stage.json <game checkout>
 ```
 
-Set the fighter's `home_stage` in `content/fighters/<fighter>.tres`, and add the stage to `_check_art_stage` in `tests/content_catalog_smoke.gd`. No other list needs an entry.
+Set the fighter's `home_stage_id` to the stage ID in `content/fighters/<fighter>.tres`, and add the stage to `_check_art_stage` in `tests/content_catalog_smoke.gd`. No other list needs an entry.
 
 ### 7. Verify in the game
 

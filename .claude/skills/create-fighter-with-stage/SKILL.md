@@ -33,11 +33,11 @@ Some Canva accounts accept all of these at once and others about one every 10 mi
 
 ## 3. Finish the stage
 
-Follow `create-stage-background` from "Export the plate and sheets" through "Wire it into the game". Leave the fighter's `home_stage` for the next step, because the fighter has no file yet. **Done when** `content/stages/<stage_id>.tres` exists and the import and smoke checks pass.
+Follow `create-stage-background` from "Export the plate and sheets" through "Wire it into the game". Leave the fighter's `home_stage_id` for the next step, because the fighter has no file yet. **Done when** `content/stages/<stage_id>.tres` exists and the import and smoke checks pass.
 
 ## 4. Finish the fighter
 
-Follow `create-fighter` from "Export and cut" through "Put it in the game", then its last step, with `"home_stage": "<stage_id>"` in `fighter.json`. The stage must be in the game first: the fighter's file points to it. In `tests/content_catalog_smoke.gd`, also check that the fighter's `home_stage` has the new `stage_id`. **Done when** that skill's last step is done.
+Follow `create-fighter` from "Export and cut" through "Put it in the game", then its last step, with `"home_stage": "<stage_id>"` in `fighter.json`. The stage must be in the game first: the catalog rejects a fighter whose stage does not exist. In `tests/content_catalog_smoke.gd`, also check that the fighter's `home_stage_id` is the new stage. **Done when** that skill's last step is done.
 
 ## 5. Verify the pair
 

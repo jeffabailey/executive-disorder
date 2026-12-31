@@ -19,14 +19,14 @@ func _initialize() -> void:
 	_show_stage.call_deferred(StringName(args[0]))
 
 func _show_stage(wanted: StringName) -> void:
-	for index in main.stages.size():
-		if main.stages[index].stage_id == wanted:
-			main.begin_match()  # skips the title sequence
-			main._load_stage(index)
-			started_msec = Time.get_ticks_msec()
-			last_frame = ceili((_loop_seconds(main.stages[index]) + 2.0) * 1000.0 / FRAME_MSEC)
-			return
-	_fail("No stage has the id %s." % wanted)
+	if not main.stage_ids.has(wanted):
+		_fail("No stage has the id %s." % wanted)
+		return
+	main.begin_match()  # skips the title sequence
+	main._load_stage(wanted)
+	main._finish_art()
+	started_msec = Time.get_ticks_msec()
+	last_frame = ceili((_loop_seconds(main.backdrop.definition) + 2.0) * 1000.0 / FRAME_MSEC)
 
 func _process(_delta: float) -> bool:
 	if last_frame == 0:

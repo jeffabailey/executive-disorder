@@ -1,10 +1,7 @@
-[gd_resource type="Resource" script_class="FighterDefinition" load_steps=6 format=3]
+[gd_resource type="Resource" script_class="FighterDefinition" load_steps=3 format=3]
 
 [ext_resource type="Script" path="res://src/data/fighter_definition.gd" id="1"]
 [ext_resource type="Resource" path="res://content/moves/no_malarkey.tres" id="2"]
-[ext_resource type="Resource" path="res://content/stages/wilmington_station.tres" id="3"]
-[ext_resource type="Texture2D" path="res://content/fighters/biden/sheet.png" id="4"]
-[ext_resource type="Texture2D" path="res://content/fighters/biden/portrait.png" id="5"]
 
 [resource]
 script = ExtResource("1")
@@ -24,6 +21,6 @@ walk_speed = 240.0
 jump_velocity = 510.0
 basic_damage = 8
 special_move = ExtResource("2")
-home_stage = ExtResource("3")
-sprite_sheet = ExtResource("4")
-portrait = ExtResource("5")
+home_stage_id = &"wilmington_station"
+sprite_sheet_path = "res://content/fighters/biden/sheet.png"
+portrait_path = "res://content/fighters/biden/portrait.png"

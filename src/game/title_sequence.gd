@@ -49,9 +49,10 @@ var phase := Phase.FACE_OFF
 var phase_time := 0.0
 var _duelists: Array[ExecutiveFighter] = []
 
-func setup(first: FighterDefinition, second: FighterDefinition) -> void:
+func setup(first: FighterDefinition, second: FighterDefinition, art: ArtLoader) -> void:
 	for index in range(2):
 		var duelist := Fighter.new() as ExecutiveFighter
+		duelist.art = art
 		add_child(duelist)
 		duelist.setup(first if index == 0 else second, index + 1, Vector2.ZERO, 1.0 if index == 0 else -1.0)
 		duelist.intro_time = 0.0

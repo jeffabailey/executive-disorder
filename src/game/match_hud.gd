@@ -17,6 +17,7 @@ const BANNER_SIZE := 44
 const BANNER_BASELINE := 250.0
 const HELP_BASELINE := 640.0
 
+var art: ArtLoader
 var fighters: Array[ExecutiveFighter] = []
 var round_wins: Array[int] = [0, 0]
 var round_number := 1
@@ -62,8 +63,9 @@ func _draw_player(player: int) -> void:
 	var portrait := Rect2(PORTRAIT_X[player], BAR_TOP, PORTRAIT_SIZE, PORTRAIT_SIZE)
 	PixelUi.box(self, portrait, PixelUi.PLAYER_COLORS[player])
 	draw_rect(portrait, profile.accent_color.darkened(0.55))
-	if profile.portrait != null:
-		draw_texture_rect(profile.portrait, portrait, false)
+	var picture := art.texture(profile.portrait_path)
+	if picture != null:
+		draw_texture_rect(picture, portrait, false)
 	else:
 		PixelUi.text(self, profile.portrait_tag, Vector2(portrait.position.x, 70), PORTRAIT_SIZE, HORIZONTAL_ALIGNMENT_CENTER, 24, Color.WHITE)
 	_draw_health(fighter, player)

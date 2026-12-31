@@ -47,9 +47,9 @@ func _process(_delta: float) -> bool:
 	return false
 
 func _start_match() -> bool:
-	var home: Resource = main.fighters[1].definition.home_stage
-	if main.fighters[1].definition.fighter_id != wanted or main.backdrop.definition != home:
-		_fail("The match opened on %s, not on the home stage of %s." % [main.backdrop.definition.stage_id, wanted])
+	var home: Resource = main.backdrop.definition
+	if main.fighters[1].definition.fighter_id != wanted or home.stage_id != main.fighters[1].definition.home_stage_id:
+		_fail("The match opened on %s, not on the home stage of %s." % [home.stage_id, wanted])
 		return true
 	match_frame = frame
 	last_frame = frame + ceili((_loop_seconds(home) + 2.0) * 1000.0 / FRAME_MSEC)

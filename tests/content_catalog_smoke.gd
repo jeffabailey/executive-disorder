@@ -5,14 +5,21 @@ const FighterActor = preload("res://src/actors/fighter.gd")
 const MatchController = preload("res://src/game/match_controller.gd")
 const StageBackdrop = preload("res://src/world/stage_backdrop.gd")
 const StageLayer = preload("res://src/data/stage_layer_definition.gd")
+const LARGE_ROSTER := 300
+const LARGE_ROSTER_FOLDER := "user://smoke_large_roster"
 var failed := false
 
 func _initialize() -> void:
 	call_deferred("_run_checks")
 
 func _run_checks() -> void:
+	# First, while no other check holds art in the resource cache.
+	_check_art_on_demand()
+	_check_art_loader()
+	await _check_nested_wait()
+	_check_large_roster()
 	var fighters := Catalog.fighters()
-	var stages := Catalog.stages()
+	var stages := _load_all_stages()
 	_check_catalog_id_validation()
 	_check(fighters.size() >= 2, "The catalog must contain the starter fighters.")
 	_check(stages.size() >= 2, "The catalog must contain the starter stages.")
@@ -30,7 +37,7 @@ func _run_checks() -> void:
 	for fighter in fighters:
 		by_id[fighter.fighter_id] = fighter
 		_check(fighter.special_move != null, "%s needs a special move." % fighter.display_name)
-		_check(fighter.home_stage != null, "%s needs a home stage." % fighter.display_name)
+		_check(Catalog.stage_ids().has(fighter.home_stage_id), "%s needs a home stage." % fighter.display_name)
 	_check(by_id.has(&"obama"), "Obama must be present in the catalog.")
 	_check(by_id.has(&"trump"), "Trump must be present in the catalog.")
 	_check(by_id.has(&"lincoln"), "Lincoln must be present in the catalog.")
@@ -39,24 +46,24 @@ func _run_checks() -> void:
 	_check(by_id.has(&"washington"), "Washington must be present in the catalog.")
 	if by_id.has(&"washington"):
 		_check_fighter_art(by_id[&"washington"])
-		_check(by_id[&"washington"].home_stage.stage_id == &"delaware_crossing", "Washington's home stage must be the Delaware Crossing.")
+		_check(by_id[&"washington"].home_stage_id == &"delaware_crossing", "Washington's home stage must be the Delaware Crossing.")
 	_check(by_id.has(&"teddy"), "Roosevelt must be present in the catalog.")
 	if by_id.has(&"teddy"):
 		_check_fighter_art(by_id[&"teddy"])
-		_check(by_id[&"teddy"].home_stage.stage_id == &"yosemite_valley", "Roosevelt's home stage must be Yosemite Valley.")
+		_check(by_id[&"teddy"].home_stage_id == &"yosemite_valley", "Roosevelt's home stage must be Yosemite Valley.")
 	_check(by_id.has(&"biden"), "Biden must be present in the catalog.")
 	if by_id.has(&"biden"):
 		_check_fighter_art(by_id[&"biden"])
-		_check(by_id[&"biden"].home_stage.stage_id == &"wilmington_station", "Biden's home stage must be Wilmington Station.")
+		_check(by_id[&"biden"].home_stage_id == &"wilmington_station", "Biden's home stage must be Wilmington Station.")
 	if by_id.has(&"obama") and by_id.has(&"trump"):
 		_check(by_id[&"obama"].special_move.move_id == &"obamacare_sweep", "Obama's move resource must stay independently named.")
 		_check(by_id[&"trump"].special_move.move_id == &"maga_attack", "Trump's move resource must stay independently named.")
 		_check(by_id[&"obama"].special_move.attack_kind == "sweep", "Obama's signature move must use sweep behavior.")
 		_check(by_id[&"trump"].special_move.attack_kind == "projectile", "Trump's signature move must use projectile behavior.")
-		_check(by_id[&"obama"].home_stage.stage_id != by_id[&"trump"].home_stage.stage_id, "The starter fighters need distinct home stages.")
-		_check(by_id[&"trump"].home_stage.stage_id == &"mar_a_lago", "Trump's home stage must be Mar-a-Lago.")
-		_check(by_id[&"obama"].home_stage.stage_id == &"capital_plaza", "Obama's home stage must be the Capital Plaza.")
-		_check(by_id[&"lincoln"].home_stage.stage_id == &"lincoln_memorial", "Lincoln's home stage must be the Lincoln Memorial.")
+		_check(by_id[&"obama"].home_stage_id != by_id[&"trump"].home_stage_id, "The starter fighters need distinct home stages.")
+		_check(by_id[&"trump"].home_stage_id == &"mar_a_lago", "Trump's home stage must be Mar-a-Lago.")
+		_check(by_id[&"obama"].home_stage_id == &"capital_plaza", "Obama's home stage must be the Capital Plaza.")
+		_check(by_id[&"lincoln"].home_stage_id == &"lincoln_memorial", "Lincoln's home stage must be the Lincoln Memorial.")
 		_check(by_id[&"obama"].hair_style == "close_crop" and by_id[&"trump"].hair_style == "swept", "The starter fighters must use distinct reusable art profiles.")
 		_check(by_id[&"obama"].tie_color != by_id[&"trump"].tie_color, "The starter fighters must have distinct costume palettes.")
 		_check_fighter_art(by_id[&"obama"])
@@ -66,7 +73,123 @@ func _run_checks() -> void:
 	await create_timer(0.3).timeout
 	quit(1 if failed else 0)
 
+## The roster must be able to grow to hundreds: only the art on screen is loaded.
+func _check_art_on_demand() -> void:
+	var roster := Catalog.fighters()
+	_check(_cached_art(roster).is_empty(), "Listing the roster must not load art: %s" % [_cached_art(roster)])
+	var game := (load("res://scenes/main.tscn") as PackedScene).instantiate() as MatchController
+	get_root().add_child(game)
+	game.set_process(false)
+	_check_only_screen_art(game, "The title")
+	game.title.skip_to_title()
+	game.title.confirm()
+	for tap in range(roster.size() + 1):
+		_tap(game, "ed_p2_select_next")
+		game._finish_art()
+	_check_only_screen_art(game, "Character select")
+	_tap(game, "ed_p1_select_next")
+	_tap(game, "ed_confirm")
+	game.art.finish()
+	game._process(MatchController.VERSUS_SECONDS)
+	_check(game.screen == MatchController.Screen.MATCH, "The match must start when its art is loaded.")
+	_check_only_screen_art(game, "The match")
+	_tap(game, "ed_open_select")
+	_tap(game, "ed_p2_select_next")
+	_tap(game, "ed_confirm")
+	game._finish_art()
+	game.art._loaded.erase(Catalog.stage_path(game.stage_id))
+	game._process(MatchController.VERSUS_SECONDS)
+	_check(game.screen == MatchController.Screen.VERSUS, "The versus screen must wait for the art of the match.")
+	game.art.finish()
+	game._process(0.01)
+	_check(game.screen == MatchController.Screen.MATCH, "The match must start as soon as its art is here.")
+	game.free()
+	_check(_cached_art(roster).is_empty(), "Closing the game must release its art: %s" % [_cached_art(roster)])
+
+func _check_only_screen_art(game: MatchController, screen_name: String) -> void:
+	var expected: Array[String] = [Catalog.stage_path(game.stage_id)]
+	for player in range(2):
+		expected.append(game._selected_profile(player).sprite_sheet_path)
+	var cached := _cached_art(game.roster)
+	cached.sort()
+	expected.sort()
+	_check(cached == expected, "%s must hold two sheets and one stage, not %s." % [screen_name, cached])
+
+## The sheets and stages in memory, which are the large art.
+func _cached_art(roster: Array[FighterDefinition]) -> Array[String]:
+	var cached: Array[String] = []
+	for fighter in roster:
+		if ResourceLoader.has_cached(fighter.sprite_sheet_path):
+			cached.append(fighter.sprite_sheet_path)
+	for stage_id in Catalog.stage_ids():
+		if ResourceLoader.has_cached(Catalog.stage_path(stage_id)):
+			cached.append(Catalog.stage_path(stage_id))
+	return cached
+
+func _check_art_loader() -> void:
+	var loader := ArtLoader.new()
+	var paths: Array[String] = []
+	for fighter in Catalog.fighters():
+		paths.append(fighter.portrait_path)
+	loader.keep(paths)
+	_check(loader._loading.size() == ArtLoader.MAX_LOADS, "The loader must limit how much it loads at once.")
+	_check(loader.is_loading(paths[0]) and loader.texture(paths[0]) == null, "Art on its way must not look ready.")
+	var last: Array[String] = [paths[-1]]
+	loader.keep(last)
+	loader.finish()
+	_check(loader.texture(paths[-1]) != null, "The loader must supply the wanted art.")
+	loader.release()
+	for path in paths:
+		_check(not ResourceLoader.has_cached(path), "The loader must release art that is not wanted: %s" % path)
+
+## Godot runs deferred calls while it blocks on a load. A loader that blocks can
+## then be called again inside its own wait, and lose the art.
+func _check_nested_wait() -> void:
+	# This function must not itself run in a deferred call, or nothing nests.
+	await process_frame
+	var loader := ArtLoader.new()
+	var sheets: Array[String] = []
+	for fighter in Catalog.fighters():
+		sheets.append(fighter.sprite_sheet_path)
+	loader.keep(sheets)
+	loader.finish.call_deferred()
+	loader.finish()
+	for path in sheets:
+		_check(loader.texture(path) != null, "A nested wait must not lose art: %s" % path)
+	loader.release()
+
+func _check_large_roster() -> void:
+	DirAccess.make_dir_recursive_absolute(LARGE_ROSTER_FOLDER)
+	var source := Catalog.fighters()[0]
+	for index in range(LARGE_ROSTER):
+		var fighter := source.duplicate() as FighterDefinition
+		fighter.fighter_id = StringName("fighter_%03d" % index)
+		ResourceSaver.save(fighter, LARGE_ROSTER_FOLDER.path_join("%s.tres" % fighter.fighter_id))
+	var roster := Catalog.fighters(LARGE_ROSTER_FOLDER)
+	_check(roster.size() == LARGE_ROSTER, "The catalog must list %d fighters, not %d." % [LARGE_ROSTER, roster.size()])
+	_check(_cached_art(roster).is_empty(), "A large roster must not load art.")
+	for file in DirAccess.get_files_at(LARGE_ROSTER_FOLDER):
+		DirAccess.remove_absolute(LARGE_ROSTER_FOLDER.path_join(file))
+	DirAccess.remove_absolute(LARGE_ROSTER_FOLDER)
+
+func _load_all_stages() -> Array[StageDefinition]:
+	var stages: Array[StageDefinition] = []
+	for stage_id in Catalog.stage_ids():
+		var stage := load(Catalog.stage_path(stage_id)) as StageDefinition
+		_check(stage != null and stage.stage_id == stage_id, "The file %s.tres must hold the stage with that ID." % stage_id)
+		if stage != null:
+			stages.append(stage)
+	return stages
+
 func _check_catalog_id_validation() -> void:
+	var misfiled := FighterDefinition.new()
+	misfiled.fighter_id = &"first"
+	misfiled.special_move = SpecialMoveDefinition.new()
+	misfiled.home_stage_id = &"capital_plaza"
+	_check(Catalog._fighter_error(misfiled, &"first").is_empty(), "A complete fighter must be accepted.")
+	_check(not Catalog._fighter_error(misfiled, &"second").is_empty(), "A file name that is not the fighter ID must be rejected.")
+	misfiled.home_stage_id = &"no_such_stage"
+	_check(not Catalog._fighter_error(misfiled, &"first").is_empty(), "A fighter without a home stage must be rejected.")
 	var seen_ids: Dictionary = {}
 	_check(Catalog._content_id_error(&"first", seen_ids, "fighter").is_empty(), "The first content ID must be accepted.")
 	seen_ids[&"first"] = true
@@ -147,9 +270,11 @@ func _check_opening_flow() -> void:
 	game._process(0.01)
 	_check(game.screen == MatchController.Screen.VERSUS, "A held confirm button must not skip the versus screen.")
 	Input.action_release("ed_confirm")
+	game.art.finish()
 	game._process(MatchController.VERSUS_SECONDS)
 	_check(game.screen == MatchController.Screen.MATCH and game.fighters[0].visible, "The match must follow the versus screen.")
-	game._load_stage(game.stage_index + 1)
+	_tap(game, "ed_change_stage")
+	game._finish_art()
 	var match_stage := game.backdrop.definition
 	_tap(game, "ed_open_select")
 	_check(_shows_right_home_stage(game), "Character select must preview the opponent's home stage.")
@@ -206,6 +331,7 @@ func _check_gamepad_flow() -> void:
 	for device in range(2):
 		var before := game.backdrop.definition
 		_tap_pad(game, device, JOY_BUTTON_RIGHT_SHOULDER)
+		game._finish_art()
 		_check(game.backdrop.definition != before, "The right shoulder button must change the scene.")
 	_pad_button(0, JOY_BUTTON_B, true)
 	game._process(0.01)
@@ -250,7 +376,8 @@ func _check_gamepad_flow() -> void:
 	game.free()
 
 func _shows_right_home_stage(game: MatchController) -> bool:
-	return game.backdrop.definition == game._selected_profile(1).home_stage
+	game._finish_art()
+	return game.backdrop.definition.stage_id == game._selected_profile(1).home_stage_id
 
 func _check_pad_fighter(game: MatchController, slot: int) -> void:
 	var fighter := game.fighters[slot]
@@ -322,14 +449,15 @@ func _check_parallax_coverage(stages: Array[StageDefinition]) -> void:
 			_check(left <= 0.0 and right >= 1280.0, "Parallax must not uncover the edge of a %s layer." % stage.stage_id)
 
 func _check_fighter_art(profile: FighterDefinition) -> void:
-	_check(profile.portrait != null, "%s needs a portrait." % profile.display_name)
-	_check(profile.sprite_sheet != null, "%s needs a sprite sheet." % profile.display_name)
-	if profile.sprite_sheet == null:
+	_check(load(profile.portrait_path) is Texture2D, "%s needs a portrait." % profile.display_name)
+	var sheet := load(profile.sprite_sheet_path) as Texture2D
+	_check(sheet != null, "%s needs a sprite sheet." % profile.display_name)
+	if sheet == null:
 		return
 	var cell := Vector2i(ExecutiveFighter.CELL_SIZE)
 	var rows := ceili(float(ExecutiveFighter.Pose.size()) / ExecutiveFighter.SHEET_COLUMNS)
-	_check(Vector2i(profile.sprite_sheet.get_size()) == Vector2i(cell.x * ExecutiveFighter.SHEET_COLUMNS, cell.y * rows), "%s's sheet must hold one cell for each pose." % profile.display_name)
-	var image := profile.sprite_sheet.get_image()
+	_check(Vector2i(sheet.get_size()) == Vector2i(cell.x * ExecutiveFighter.SHEET_COLUMNS, cell.y * rows), "%s's sheet must hold one cell for each pose." % profile.display_name)
+	var image := sheet.get_image()
 	for pose in ExecutiveFighter.Pose.values():
 		var origin := Vector2i(pose % ExecutiveFighter.SHEET_COLUMNS, pose / ExecutiveFighter.SHEET_COLUMNS) * cell
 		_check(not image.get_region(Rect2i(origin, cell)).is_invisible(), "%s's pose %d must have art." % [profile.display_name, pose])

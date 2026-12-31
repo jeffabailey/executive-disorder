@@ -31,6 +31,7 @@ void vertex() { height = VERTEX.y / glyph_height; }
 void fragment() { COLOR.rgb = mix(vec3(1.0, 0.9, 0.1), vec3(1.0, 0.13, 0.05), clamp(height, 0.0, 1.0)); }"
 
 var _roster: Array[FighterDefinition] = []
+var _art: ArtLoader
 var _picks: Array[int] = [-1, -1]
 var _ready_players: Array[bool] = [false, false]
 var _labels: Array[String] = ["", ""]
@@ -43,8 +44,9 @@ var _sound := AudioStreamPlayer.new()
 var _pick_sound := Tone.make(PICK_TONE)
 var _ready_sound := Tone.make(READY_TONE)
 
-func setup(roster: Array[FighterDefinition]) -> void:
+func setup(roster: Array[FighterDefinition], art: ArtLoader) -> void:
 	_roster = roster
+	_art = art
 	add_child(_sound)
 	var heading := Label.new()
 	heading.text = HEADING
@@ -106,6 +108,7 @@ func _show_fighter(player: int, roster_index: int) -> void:
 	if _actors[player] != null:
 		_actors[player].free()
 	var actor := Fighter.new() as ExecutiveFighter
+	actor.art = _art
 	actor.show_behind_parent = true
 	actor.scale = Vector2.ONE * FIGHTER_SCALE
 	add_child(actor)
@@ -165,8 +168,9 @@ func _draw_roster() -> void:
 		var rect := Rect2(start + index * (tile + TILE_GAP), ROSTER_BOTTOM - tile, tile, tile)
 		var profile := _roster[index]
 		draw_rect(rect, profile.accent_color.darkened(0.55))
-		if profile.portrait != null:
-			draw_texture_rect(profile.portrait, rect, false)
+		var portrait := _art.texture(profile.portrait_path)
+		if portrait != null:
+			draw_texture_rect(portrait, rect, false)
 		else:
 			PixelUi.text(self, profile.portrait_tag, Vector2(rect.position.x, rect.get_center().y + 10), tile, HORIZONTAL_ALIGNMENT_CENTER, PixelUi.TEXT_SIZE, Color.WHITE)
 		draw_rect(rect, Color(0, 0, 0, 0.8), false, 3.0)

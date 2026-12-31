@@ -6,7 +6,7 @@ extends Node2D
 signal health_changed(fighter: ExecutiveFighter)
 signal knocked_out(fighter: ExecutiveFighter)
 
-## Cell order of FighterDefinition.sprite_sheet, left to right, top to bottom.
+## Cell order of the sprite sheet, left to right, top to bottom.
 enum Pose {
 	IDLE_1, IDLE_2, WALK_1, WALK_2, WALK_3, JUMP, CROUCH, BLOCK,
 	KICK_1, KICK_2, SPECIAL_1, SPECIAL_2, HURT, KNOCKED_OUT, WIN_1, WIN_2,
@@ -28,6 +28,8 @@ const HEAVY_HIT_DAMAGE := 12
 const TIRED_HEALTH := 0.3
 
 var definition: FighterDefinition
+## Supplies the sprite sheet. Without it, the fighter is drawn from the palette.
+var art: ArtLoader
 var player_number := 1
 var facing := 1.0
 var health := 100
@@ -240,19 +242,20 @@ func _make_tone(tint: Color) -> AudioStreamWAV:
 func _draw() -> void:
 	if definition == null:
 		return
-	if definition.sprite_sheet != null:
-		_draw_sprite()
-	else:
+	var sheet := art.texture(definition.sprite_sheet_path) if art != null else null
+	if sheet != null:
+		_draw_sprite(sheet)
+	elif art == null or not art.is_loading(definition.sprite_sheet_path):
 		_draw_procedural_body()
 	_draw_move_effects()
 
-func _draw_sprite() -> void:
+func _draw_sprite(sheet: Texture2D) -> void:
 	_draw_oval(Rect2(-62, floor_y - position.y - 6.0 if not grounded else -6.0, 124, 13), Color(0, 0, 0, 0.32))
 	var pose := current_pose()
 	var cell := Rect2(Vector2(pose % SHEET_COLUMNS, pose / SHEET_COLUMNS) * CELL_SIZE, CELL_SIZE)
 	var tint := Color(2.4, 2.4, 2.4) if flash_time > 0.0 else Color.WHITE
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2(facing * SPRITE_SCALE, SPRITE_SCALE))
-	draw_texture_rect_region(definition.sprite_sheet, Rect2(-CELL_FEET, CELL_SIZE), cell, tint)
+	draw_texture_rect_region(sheet, Rect2(-CELL_FEET, CELL_SIZE), cell, tint)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 func _draw_procedural_body() -> void:
